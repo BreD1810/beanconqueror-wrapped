@@ -24,15 +24,17 @@ export interface BCBrew {
   config?: BCConfig
   bean?: string // bean uuid, 'standard' for house blend / unknown
   grind_size?: string
-  grind_weight?: number
-  bean_weight_in?: number
-  brew_quantity?: number
-  brew_quantity_type?: string
+  grind_weight?: number // dose/ground coffee weight; the only dose field in older exports
+  bean_weight_in?: number // dose used for retention tracking; often null in exports
+  brew_quantity?: number // target output
+  brew_quantity_type?: string // 'GR'/'ML' or lowercase 'gr'/'ml'
+  brew_beverage_quantity?: number // measured output weight
+  brew_beverage_quantity_type?: string
   method_of_preparation?: string // preparation uuid
   water?: string // water uuid
   brew_time?: number
   brew_temperature?: number
-  rating?: number
+  rating?: number // user-configurable scale (0-5, 0-9 or 0-100); -1 = unrated
   tds?: number
   note?: string
 }
@@ -53,7 +55,7 @@ export interface BrewStats {
   totalBrews: number
   totalDoseGrams: number
   totalBeverageMl: number
-  avgRating: number | null
+  avgRating: { value: number; scale: number } | null
   distinctBeans: number
   distinctRoasters: number
   distinctMethods: number
@@ -117,6 +119,23 @@ function brewTimestamp(brew: BCBrew): Date | null {
     return Number.isNaN(d.getTime()) ? null : d
   }
   return null
+}
+
+function qtyToMl(qty: number, type?: string): number {
+  // Beanconqueror exports use both 'GR'/'ML' and lowercase 'gr'/'ml'
+  const t = typeof type === 'string' ? type.toUpperCase() : undefined
+  if (t === 'GR') return qty // 1 g of coffee ≈ 1 ml of brewed coffee
+  if (t === undefined || t === 'ML') return qty
+  return qty
+}
+
+/**
+ * Ratings use a user-configurable scale (Beanconqueror settings: 5, 9 or 100
+ * max) and one user may switch scales over time, so normalize each brew
+ * independently: a rating above 10 can only come from the 100-scale.
+ */
+function normalizeRating(rating: number): number {
+  return rating > 10 ? (rating / 100) * 5 : rating
 }
 
 /** Resolve the display name for a bean uuid from the beans collection. */
@@ -192,26 +211,37 @@ export function computeStats(data: unknown, year?: number): BrewStats {
       weekday[date.getUTCDay()]++
       hours[date.getUTCHours()]++
     }
-    const dose = typeof brew.bean_weight_in === 'number' ? brew.bean_weight_in : brew.grind_weight
-    if (typeof dose === 'number' && dose > 0) {
+    const dose =
+      typeof brew.bean_weight_in === 'number' && brew.bean_weight_in > 0
+        ? brew.bean_weight_in
+        : typeof brew.grind_weight === 'number' && brew.grind_weight > 0
+          ? brew.grind_weight
+          : 0
+    if (dose > 0) {
       totalDoseGrams += dose
-      if (brew.bean && brew.bean !== 'standard') {
-        beanGrams.set(brew.bean, (beanGrams.get(brew.bean) ?? 0) + dose)
-      }
     }
-    const qtyType = brew.brew_quantity_type
-    if (typeof brew.brew_quantity === 'number' && brew.brew_quantity > 0) {
-      if (qtyType === undefined || qtyType === 'ML' || qtyType === 'GR') {
-        totalBeverageMl += brew.brew_quantity
-      }
+    const beverageQty =
+      typeof brew.brew_quantity === 'number' && brew.brew_quantity > 0
+        ? brew.brew_quantity
+        : typeof brew.brew_beverage_quantity === 'number' && brew.brew_beverage_quantity > 0
+          ? brew.brew_beverage_quantity
+          : 0
+    if (beverageQty > 0) {
+      totalBeverageMl += qtyToMl(
+        beverageQty,
+        typeof brew.brew_quantity === 'number' && brew.brew_quantity > 0
+          ? brew.brew_quantity_type
+          : brew.brew_beverage_quantity_type,
+      )
     }
     if (typeof brew.rating === 'number' && brew.rating > 0) {
-      ratingSum += brew.rating
+      ratingSum += normalizeRating(brew.rating)
       ratingCount++
     }
     if (brew.bean && brew.bean !== 'standard') {
       const name = beanName(brew.bean)
       beansUsed.set(name, (beansUsed.get(name) ?? 0) + 1)
+      if (dose > 0) beanGrams.set(name, (beanGrams.get(name) ?? 0) + dose)
       const roaster = roasterByBeanUuid.get(brew.bean)
       if (roaster) roasters.add(roaster)
     }
@@ -243,7 +273,7 @@ export function computeStats(data: unknown, year?: number): BrewStats {
     totalBrews,
     totalDoseGrams: Math.round(totalDoseGrams),
     totalBeverageMl: Math.round(totalBeverageMl),
-    avgRating: ratingCount > 0 ? ratingSum / ratingCount : null,
+    avgRating: ratingCount > 0 ? { value: ratingSum / ratingCount, scale: 5 } : null,
     distinctBeans: beansUsed.size,
     distinctRoasters: roasters.size,
     distinctMethods: methods.size,

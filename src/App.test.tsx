@@ -14,9 +14,9 @@ function makeExport() {
     ],
     PREPARATION: [{ config: { uuid: 'p1', unix_timestamp: 1 }, name: 'V60' }],
     BREWS: [
-      { config: { uuid: 'w1', unix_timestamp: day('2025-01-15T08:30:00Z') }, bean: 'b1', bean_weight_in: 18, brew_quantity: 250, brew_quantity_type: 'GR', rating: 4, method_of_preparation: 'p1' },
+      { config: { uuid: 'w1', unix_timestamp: day('2025-01-15T08:30:00Z') }, bean: 'b1', bean_weight_in: 18, brew_quantity: 0, brew_beverage_quantity: 250, brew_beverage_quantity_type: 'GR', rating: 4, method_of_preparation: 'p1' },
       { config: { uuid: 'w2', unix_timestamp: day('2025-06-02T15:00:00Z') }, bean: 'b2', bean_weight_in: 20, brew_quantity: 300, brew_quantity_type: 'GR', rating: 5, method_of_preparation: 'p1' },
-      { config: { uuid: 'w3', unix_timestamp: day('2025-06-20T09:10:00Z') }, bean: 'b1', bean_weight_in: 18 },
+      { config: { uuid: 'w3', unix_timestamp: day('2025-06-20T09:10:00Z') }, bean: 'b1', grind_weight: 18 },
       { config: { uuid: 'w4', unix_timestamp: day('2024-03-10T18:00:00Z') }, bean: 'b1', bean_weight_in: 16 },
     ],
   }
@@ -30,9 +30,10 @@ describe('wrapped stats', () => {
   it('counts all-time stats', () => {
     const stats = computeStats(makeExport())
     expect(stats.totalBrews).toBe(4)
-    expect(stats.totalDoseGrams).toBe(72)
-    expect(stats.totalBeverageMl).toBe(550)
-    expect(stats.avgRating).toBeCloseTo(4.5)
+    expect(stats.totalDoseGrams).toBe(72) // w3 has only grind_weight (like real exports)
+    expect(stats.totalBeverageMl).toBe(550) // w1 from brew_beverage_quantity, w2 from brew_quantity
+    expect(stats.avgRating?.value).toBeCloseTo(4.5)
+    expect(stats.avgRating?.scale).toBe(5)
     expect(stats.distinctBeans).toBe(2)
     expect(stats.topBeans[0]?.name).toBe('Ethiopia Yirgacheffe')
   })
@@ -42,6 +43,34 @@ describe('wrapped stats', () => {
     expect(stats.totalBrews).toBe(3)
     expect(stats.totalDoseGrams).toBe(56)
     expect(stats.peakMonth?.label).toBe('Jun')
+  })
+
+  it('attributes dose grams to the top beans', () => {
+    const stats = computeStats(makeExport(), 2025)
+    const ethiopia = stats.topBeans.find((b) => b.name === 'Ethiopia Yirgacheffe')
+    // w1 (18g bean_weight_in) + w3 (18g grind_weight fallback)
+    expect(ethiopia?.grams).toBe(36)
+  })
+
+  it('normalizes 0-100 ratings to an out-of-5 scale', () => {
+    const exp = makeExport()
+    exp.BREWS[0]!.rating = 80
+    exp.BREWS[1]!.rating = 70
+    const stats = computeStats(exp, 2025)
+    expect(stats.avgRating?.scale).toBe(5)
+    // 2025 ratings 80, 70 -> 4, 3.5 -> mean 3.75/5 (w3/w4 are unrated)
+    expect(stats.avgRating?.value).toBeCloseTo(3.75)
+  })
+
+  it('falls back to brew_beverage_quantity when brew_quantity is 0', () => {
+    const day = (s: string) => new Date(s).getTime() / 1000
+    const exp = {
+      BREWS: [
+        { config: { unix_timestamp: day('2025-02-01T00:00:00Z') }, brew_quantity: 0, brew_beverage_quantity: 38, brew_beverage_quantity_type: 'GR' },
+        { config: { unix_timestamp: day('2025-02-02T00:00:00Z') }, brew_quantity: 0, brew_beverage_quantity: 41.5, brew_beverage_quantity_type: 'GR' },
+      ],
+    }
+    expect(computeStats(exp).totalBeverageMl).toBe(80)
   })
 })
 

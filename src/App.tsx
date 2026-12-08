@@ -63,7 +63,11 @@ function Wrapped({ fileName, stats }: Loaded) {
         <StatCard value={fmt(stats.distinctBeans)} label="distinct beans" />
         <StatCard value={fmt(stats.distinctMethods)} label="brew methods" />
         {stats.avgRating !== null && (
-          <StatCard value={stats.avgRating.toFixed(1)} label="avg rating" sub="out of 5" />
+          <StatCard
+            value={stats.avgRating.value.toFixed(1)}
+            label="avg rating"
+            sub={`out of ${stats.avgRating.scale}`}
+          />
         )}
         {stats.totalBeverageMl > 0 && (
           <StatCard

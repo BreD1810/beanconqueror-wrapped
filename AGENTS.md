@@ -23,6 +23,7 @@ The source data is a JSON export from https://github.com/graphefruit/Beanconquer
 - Every entity has `config: { uuid, unix_timestamp }`. `unix_timestamp` is in **seconds**.
 - `Brew.bean` / `Brew.method_of_preparation` are UUIDs referencing `BEANS` / `PREPARATION`; the literal string `'standard'` means house/unknown.
 - Key brew fields: `bean_weight_in` (dose, grams), `brew_quantity` + `brew_quantity_type` (`'GR'`/`'ML'`), `rating` (0–5), `brew_time`, `brew_temperature`.
+- Real exports (verified 2025-12 against a v8.x export): `brew_weight_in` is **null on every brew** — the dose actually lives in `grind_weight`; `brew_quantity` is often 0 with the measured output in `brew_beverage_quantity`; `brew_quantity_type` may be uppercase (`'GR'`) or lowercase (`'gr'`/`'ml'` per the app enum). `rating` uses a **user-configurable scale** (5, 9 or 100 max) and one user may switch scales between years, so ratings are normalized per-brew (>10 → treated as 0–100).
 - Beanconqueror versions drift, so `extractBrews` is intentionally lenient (multiple key spellings, fallback scan). Prefer fixing parsing in `wrapped.ts`, not in components.
 
 ## Conventions
