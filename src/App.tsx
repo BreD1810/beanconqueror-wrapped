@@ -1,121 +1,240 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useRef, useState } from 'react'
+import { computeStats, extractBrews, type BrewStats } from './wrapped'
 import './App.css'
 
-function App() {
-  const [count, setCount] = useState(0)
+type Loaded = { fileName: string; stats: BrewStats }
+
+function fmt(n: number): string {
+  return new Intl.NumberFormat().format(n)
+}
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+function BarChart({ data, labels }: { data: number[]; labels: string[] }) {
+  const max = Math.max(1, ...data)
+  return (
+    <div className="bar-chart" role="img" aria-label={`chart: ${labels.map((l, i) => `${l}: ${data[i]}`).join(', ')}`}>
+      {data.map((v, i) => (
+        <div key={i} className="bar-col" title={`${labels[i]}: ${v}`}>
+          <div className="bar" style={{ height: `${Math.max(2, (v / max) * 100)}%` }} />
+          <span className="bar-label">{labels[i]}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function StatCard({ value, label, sub }: { value: string; label: string; sub?: string }) {
+  return (
+    <div className="card">
+      <div className="card-value">{value}</div>
+      <div className="card-label">{label}</div>
+      {sub && <div className="card-sub">{sub}</div>}
+    </div>
+  )
+}
+
+function Wrapped({ fileName, stats }: Loaded) {
+  const brewsPerMonth = stats.monthlyCounts.map((m) => m.brews)
+  const peakHourIdx = stats.hoursCounts.indexOf(Math.max(...stats.hoursCounts))
+  const peakDayIdx = stats.weekdayCounts.indexOf(Math.max(...stats.weekdayCounts))
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
+    <main className="wrapped">
+      <header className="hero-header">
+        <p className="eyebrow">{fileName}</p>
+        <h1>
+          Your Coffee Wrapped <span className="year">{stats.year}</span>
+        </h1>
+        <p className="tagline">
+          ☕ {fmt(stats.totalBrews)} brews logged —{' '}
+          {stats.totalDoseGrams >= 1000
+            ? `${(stats.totalDoseGrams / 1000).toFixed(1)} kg of coffee`
+            : `${fmt(stats.totalDoseGrams)} g of coffee`}
+        </p>
+      </header>
+
+      <section className="stat-grid">
+        <StatCard value={fmt(stats.totalBrews)} label="cups of coffee" />
+        <StatCard
+          value={stats.totalDoseGrams >= 1000 ? `${(stats.totalDoseGrams / 1000).toFixed(1)} kg` : `${fmt(stats.totalDoseGrams)} g`}
+          label="coffee used"
+        />
+        <StatCard value={fmt(stats.distinctBeans)} label="distinct beans" />
+        <StatCard value={fmt(stats.distinctMethods)} label="brew methods" />
+        {stats.avgRating !== null && (
+          <StatCard value={stats.avgRating.toFixed(1)} label="avg rating" sub="out of 5" />
+        )}
+        {stats.totalBeverageMl > 0 && (
+          <StatCard
+            value={stats.totalBeverageMl >= 1000 ? `${(stats.totalBeverageMl / 1000).toFixed(1)} L` : `${fmt(stats.totalBeverageMl)} ml`}
+            label="liquid logged"
+          />
+        )}
+      </section>
+
+      {stats.peakMonth && stats.peakMonth.brews > 0 && (
+        <section className="panel">
+          <h2>Monthly rhythm</h2>
+          <p className="panel-note">
+            Peak month: <strong>{stats.peakMonth.label}</strong> with {stats.peakMonth.brews} brews
           </p>
+          <BarChart data={brewsPerMonth} labels={stats.monthlyCounts.map((m) => m.label)} />
+        </section>
+      )}
+
+      <section className="panel-row">
+        {stats.topBeans.length > 0 && (
+          <div className="panel">
+            <h2>Top beans</h2>
+            <ol className="rank-list">
+              {stats.topBeans.map((b) => (
+                <li key={b.name}>
+                  <span className="rank-name">{b.name}</span>
+                  <span className="rank-count">{fmt(b.brews)} brews</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+        {stats.topMethods.length > 0 && (
+          <div className="panel">
+            <h2>Brew methods</h2>
+            <ol className="rank-list">
+              {stats.topMethods.map((m) => (
+                <li key={m.name}>
+                  <span className="rank-name">{m.name}</span>
+                  <span className="rank-count">{fmt(m.brews)} brews</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+      </section>
+
+      {stats.totalBrews > 1 && (
+        <section className="panel-row">
+          <div className="panel">
+            <h2>Brews by weekday</h2>
+            <p className="panel-note">Busiest: <strong>{WEEKDAYS[peakDayIdx]}</strong></p>
+            <BarChart data={stats.weekdayCounts} labels={WEEKDAYS} />
+          </div>
+          <div className="panel">
+            <h2>Brews by hour</h2>
+            <p className="panel-note">
+              Peak hour: <strong>{peakHourIdx}:00</strong>
+            </p>
+            <BarChart
+              data={stats.hoursCounts}
+              labels={stats.hoursCounts.map((_, i) => (i % 3 === 0 ? `${i}` : ''))}
+            />
+          </div>
+        </section>
+      )}
+
+      <footer className="footer">Made with coffee-wrapped · import a fresh JSON to compare years</footer>
+    </main>
+  )
+}
+
+function App() {
+  const [loaded, setLoaded] = useState<Loaded | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [year, setYear] = useState<number | undefined>(undefined)
+  const [raw, setRaw] = useState<unknown>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  async function handleFile(file: File) {
+    try {
+      const text = await file.text()
+      const data: unknown = JSON.parse(text)
+      const brews = extractBrews(data)
+      if (brews.length === 0) {
+        setError('No brews found in this file — is it a Beanconqueror export?')
+        return
+      }
+      setError(null)
+      setRaw(data)
+      setYear(undefined)
+      setLoaded({ fileName: file.name, stats: computeStats(data) })
+    } catch {
+      setError('Could not parse that file as JSON.')
+    }
+  }
+
+  if (loaded && raw) {
+    const years = new Set(
+      extractBrews(raw)
+        .map((b) => b.config?.unix_timestamp)
+        .filter((ts): ts is number => typeof ts === 'number' && ts > 0)
+        .map((ts) => new Date(ts < 1e12 ? ts * 1000 : ts).getUTCFullYear()),
+    )
+    const sortedYears = [...years].sort((a, b) => b - a)
+    if (sortedYears.length > 1) {
+      return (
+        <div className="app-shell">
+          <div className="year-picker">
+            {sortedYears.map((y) => (
+              <button
+                key={y}
+                type="button"
+                className={year === y ? 'year-btn active' : 'year-btn'}
+                onClick={() => setLoaded({ fileName: loaded.fileName, stats: computeStats(raw, y) })}
+              >
+                {y}
+              </button>
+            ))}
+            <button
+              type="button"
+              className={year === undefined ? 'year-btn active' : 'year-btn'}
+              onClick={() => setLoaded({ fileName: loaded.fileName, stats: computeStats(raw) })}
+            >
+              All
+            </button>
+          </div>
+          <Wrapped key={year} {...loaded} />
+          <button type="button" className="reset" onClick={() => { setLoaded(null); setRaw(null) }}>
+            Load a different file
+          </button>
         </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
+      )
+    }
+    return (
+      <div className="app-shell">
+        <Wrapped {...loaded} />
+        <button type="button" className="reset" onClick={() => { setLoaded(null); setRaw(null) }}>
+          Load a different file
         </button>
-      </section>
+      </div>
+    )
+  }
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+  return (
+    <main className="landing">
+      <h1>☕ Coffee Wrapped</h1>
+      <p>
+        Spotify Wrapped for your coffee. Drop in the JSON export from{' '}
+        <a href="https://github.com/graphefruit/Beanconqueror" target="_blank" rel="noreferrer">
+          Beanconqueror
+        </a>{' '}
+        (Settings → Export) and get your year in review.
+      </p>
+      <button type="button" className="counter" onClick={() => inputRef.current?.click()}>
+        Choose export JSON
+      </button>
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".json,application/json"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          if (f) void handleFile(f)
+        }}
+      />
+      {error && <p className="error">{error}</p>}
+      <p className="privacy">Your data never leaves the browser — everything is computed locally.</p>
+    </main>
   )
 }
 

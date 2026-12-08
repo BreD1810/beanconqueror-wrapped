@@ -1,0 +1,33 @@
+# AGENTS.md
+
+Coffee Wrapped — a client-side, single-page app that turns a Beanconqueror JSON export into a "Spotify Wrapped"-style year-in-review for coffee. React 19 + Vite 8 + TypeScript (~7.0), styled with plain CSS. No backend, no state library, no runtime deps beyond React.
+
+## Commands
+
+- `npm run dev` — dev server
+- `npm run build` — `tsc -b && vite build` (type errors fail the build)
+- `npm run test:run` — vitest run; tests live next to sources (`*.test.tsx`) with jsdom
+- `npm run lint` — oxlint
+
+## Architecture
+
+- `src/wrapped.ts` — pure logic, no React: export parsing (`extractBrews`) and stats (`computeStats`). Keep this file UI-free and testable.
+- `src/App.tsx` — all UI. Landing (file picker) → Wrapped page; year picker shown when the export spans multiple years.
+- `src/App.css` — all styles, plain CSS with variables in `:root`. No CSS framework.
+
+## Domain: Beanconqueror data
+
+The source data is a JSON export from https://github.com/graphefruit/Beanconqueror (Settings → export). Shape was verified against their source on the `develop` branch (checked 2025-12):
+
+- Top-level export is an object keyed by storage name: `BEANS`, `BREWS`, `PREPARATION`, `MILL`, `WATER` (values are arrays).
+- Every entity has `config: { uuid, unix_timestamp }`. `unix_timestamp` is in **seconds**.
+- `Brew.bean` / `Brew.method_of_preparation` are UUIDs referencing `BEANS` / `PREPARATION`; the literal string `'standard'` means house/unknown.
+- Key brew fields: `bean_weight_in` (dose, grams), `brew_quantity` + `brew_quantity_type` (`'GR'`/`'ML'`), `rating` (0–5), `brew_time`, `brew_temperature`.
+- Beanconqueror versions drift, so `extractBrews` is intentionally lenient (multiple key spellings, fallback scan). Prefer fixing parsing in `wrapped.ts`, not in components.
+
+## Conventions
+
+- Pure computation in `wrapped.ts`, presentation in `App.tsx`; add new stats there and unit-test them.
+- Keep the client-side-only invariant: never add network calls or persistence.
+- Update `App.test.tsx` when behavior changes; its `makeExport()` fixture is the canonical minimal export shape.
+- TypeScript is strict; don't add `any` without a comment.
