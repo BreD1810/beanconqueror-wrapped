@@ -3,6 +3,7 @@ import { defineConfig } from 'vitest/config'
 
 // https://vite.dev/config/
 export default defineConfig({
+  base: './', // relative paths for GitHub Pages project site
   devtools: {
     // Remove this `apply` property to enable devtools for build as well
     apply: 'serve',
