@@ -152,7 +152,12 @@ p {
   color: var(--roast);
 }
 .hero-header .year {
+  color: var(--roast);
+}
+.hero-header .year.active {
   color: var(--accent-strong);
+  font-weight: 700;
+  text-decoration: underline;
 }
 .tagline {
   font-size: 19px;

@@ -95,4 +95,34 @@ describe('App', () => {
     expect(screen.getByText('4')).toBeInTheDocument() // total brews
     expect(screen.getByText('Ethiopia Yirgacheffe')).toBeInTheDocument()
   })
+
+  it('highlights the selected year in the header and picker', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: /choose export json/i }))
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')
+    if (!input) throw new Error('file input missing')
+    const file = new File([JSON.stringify(makeExport())], 'export.json', { type: 'application/json' })
+    await user.upload(input, file)
+
+    await screen.findByRole('heading', { name: /your coffee wrapped/i })
+
+    // "All" mode: no year highlighted
+    expect(screen.getByRole('button', { name: 'All' })).toHaveClass('active')
+    // Only one year button for 2025 since the header doesn't repeat it
+    expect(screen.getByRole('button', { name: '2025' })).not.toHaveClass('active')
+    expect(document.querySelector('.hero-header .year.active')).toBeNull()
+
+    // Select 2025: picker button and header year highlight together
+    await user.click(screen.getByRole('button', { name: '2025' }))
+    expect(screen.getByRole('button', { name: '2025' })).toHaveClass('active')
+    expect(screen.getByRole('button', { name: 'All' })).not.toHaveClass('active')
+    expect(document.querySelector('.hero-header .year.active')).not.toBeNull()
+
+    // Back to All: header year un-highlights again
+    await user.click(screen.getByRole('button', { name: 'All' }))
+    expect(screen.getByRole('button', { name: 'All' })).toHaveClass('active')
+    expect(document.querySelector('.hero-header .year.active')).toBeNull()
+  })
 })

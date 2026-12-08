@@ -34,7 +34,7 @@ function StatCard({ value, label, sub }: { value: string; label: string; sub?: s
   )
 }
 
-function Wrapped({ fileName, stats }: Loaded) {
+function Wrapped({ fileName, stats, currentYear }: Loaded & { currentYear?: number }) {
   const brewsPerMonth = stats.monthlyCounts.map((m) => m.brews)
   const peakHourIdx = stats.hoursCounts.indexOf(Math.max(...stats.hoursCounts))
   const peakDayIdx = stats.weekdayCounts.indexOf(Math.max(...stats.weekdayCounts))
@@ -44,7 +44,7 @@ function Wrapped({ fileName, stats }: Loaded) {
       <header className="hero-header">
         <p className="eyebrow">{fileName}</p>
         <h1>
-          Your Coffee Wrapped <span className="year">{stats.year}</span>
+          Your Coffee Wrapped <span className={currentYear === stats.year ? 'year active' : 'year'}>{stats.year}</span>
         </h1>
         <p className="tagline">
           ☕ {fmt(stats.totalBrews)} brews logged —{' '}
@@ -183,7 +183,7 @@ function App() {
                 key={y}
                 type="button"
                 className={year === y ? 'year-btn active' : 'year-btn'}
-                onClick={() => setLoaded({ fileName: loaded.fileName, stats: computeStats(raw, y) })}
+              onClick={() => { setYear(y); setLoaded({ fileName: loaded.fileName, stats: computeStats(raw, y) }) }}
               >
                 {y}
               </button>
@@ -191,12 +191,12 @@ function App() {
             <button
               type="button"
               className={year === undefined ? 'year-btn active' : 'year-btn'}
-              onClick={() => setLoaded({ fileName: loaded.fileName, stats: computeStats(raw) })}
+              onClick={() => { setYear(undefined); setLoaded({ fileName: loaded.fileName, stats: computeStats(raw) }) }}
             >
               All
             </button>
           </div>
-          <Wrapped key={year} {...loaded} />
+          <Wrapped key={year} {...loaded} currentYear={year} />
           <button type="button" className="reset" onClick={() => { setLoaded(null); setRaw(null) }}>
             Load a different file
           </button>
