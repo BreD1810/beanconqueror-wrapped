@@ -10,14 +10,39 @@ function fmt(n: number): string {
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
+/** Format hour index (0-23) as a readable AM/PM time label. */
+function fmtHour(h: number): string {
+  // Convert to 12-hour clock, then capitalize appropriately
+  const ampm = h >= 12 ? 'pm' : 'am'
+  let hour = h % 12
+  if (hour === 0) hour = 12
+  return `${hour}${ampm}`
+}
+
 function BarChart({ data, labels }: { data: number[]; labels: string[] }) {
   const max = Math.max(1, ...data)
   return (
     <div className="bar-chart" role="img" aria-label={`chart: ${labels.map((l, i) => `${l}: ${data[i]}`).join(', ')}`}>
       {data.map((v, i) => (
         <div key={i} className="bar-col" title={`${labels[i]}: ${v}`}>
+          <span className="bar-count">{v}</span>
           <div className="bar" style={{ height: `${Math.max(2, (v / max) * 100)}%` }} />
           <span className="bar-label">{labels[i]}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function HoursChart({ data }: { data: number[] }) {
+  const max = Math.max(1, ...data)
+  return (
+    <div className="hours-chart" role="img" aria-label={`chart: ${data.map((v, i) => `${fmtHour(i)}: ${v}`).join(', ')}`}>
+      {data.map((v, i) => (
+        <div key={i} className="hour-col" title={`${fmtHour(i)}: ${v} brew${v === 1 ? '' : 's'}`}>
+          {v > 0 && <div className="hour-bar" style={{ height: `${(v / max) * 100}%` }} />}
+          <span className="hour-count">{v}</span>
+          <span className="hour-label">{fmtHour(i)}</span>
         </div>
       ))}
     </div>
@@ -118,22 +143,19 @@ function Wrapped({ fileName, stats, currentYear }: Loaded & { currentYear?: numb
 
       {stats.totalBrews > 1 && (
         <section className="panel-row">
-          <div className="panel">
-            <h2>Brews by weekday</h2>
-            <p className="panel-note">Busiest: <strong>{WEEKDAYS[peakDayIdx]}</strong></p>
-            <BarChart data={stats.weekdayCounts} labels={WEEKDAYS} />
-          </div>
-          <div className="panel">
-            <h2>Brews by hour</h2>
-            <p className="panel-note">
-              Peak hour: <strong>{peakHourIdx}:00</strong>
-            </p>
-            <BarChart
-              data={stats.hoursCounts}
-              labels={stats.hoursCounts.map((_, i) => (i % 3 === 0 ? `${i}` : ''))}
-            />
-          </div>
-        </section>
+        <div className="panel">
+          <h2>Brews by weekday</h2>
+          <p className="panel-note">Busiest: <strong>{WEEKDAYS[peakDayIdx]}</strong></p>
+          <BarChart data={stats.weekdayCounts} labels={WEEKDAYS} />
+        </div>
+        <div className="panel">
+          <h2>Brews by hour</h2>
+          <p className="panel-note">
+            Peak hour: <strong>{fmtHour(peakHourIdx)}</strong>
+          </p>
+          <HoursChart data={stats.hoursCounts} />
+        </div>
+      </section>
       )}
 
       <footer className="footer">Made with coffee-wrapped · import a fresh JSON to compare years</footer>

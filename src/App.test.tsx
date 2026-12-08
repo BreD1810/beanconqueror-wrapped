@@ -74,6 +74,59 @@ describe('wrapped stats', () => {
   })
 })
 
+// Helper to test the hours chart
+function makeSingleYearExport() {
+  const day = (s: string) => new Date(s).getTime() / 1000
+  return {
+    BEANS: [
+      { config: { uuid: 'b1', unix_timestamp: 1 }, name: 'Ethiopia Yirgacheffe', roaster: 'Roasty Co' },
+    ],
+    PREPARATION: [{ config: { uuid: 'p1', unix_timestamp: 1 }, name: 'V60' }],
+    BREWS: [
+      { config: { uuid: 'w1', unix_timestamp: day('2025-08-01T09:30:00Z') }, bean: 'b1', grind_weight: 18 },
+      { config: { uuid: 'w2', unix_timestamp: day('2025-08-02T14:45:00Z') }, bean: 'b1', grind_weight: 16 },
+      { config: { uuid: 'w3', unix_timestamp: day('2025-08-03T22:00:00Z') }, bean: 'b1', grind_weight: 17 },
+    ],
+  }
+}
+
+/** Format hour index (0-23) as a readable AM/PM time label. */
+function fmtHour(h: number): string {
+  const ampm = h >= 12 ? 'pm' : 'am'
+  let hour = h % 12
+  if (hour === 0) hour = 12
+  return `${hour}${ampm}`
+}
+
+describe('hours chart', () => {
+  it('formats hours as AM/PM times', () => {
+    expect(fmtHour(0)).toBe('12am')
+    expect(fmtHour(1)).toBe('1am')
+    expect(fmtHour(6)).toBe('6am')
+    expect(fmtHour(9)).toBe('9am')
+    expect(fmtHour(12)).toBe('12pm')
+    expect(fmtHour(15)).toBe('3pm')
+    expect(fmtHour(21)).toBe('9pm')
+  })
+
+  it('displays peak hour in AM/PM format', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: /choose export json/i }))
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')
+    if (!input) throw new Error('file input missing')
+    const file = new File([JSON.stringify(makeSingleYearExport())], 'export.json', { type: 'application/json' })
+    await user.upload(input, file)
+
+    // 2025 data has brews at hours: 9, 14, 22 => hoursCounts = [0,...,9=1,14=1,22=1,...]
+    // Max is 1, so peakHourIdx will be the first hour with count 1 (hour 9)
+
+    // The "Peak hour" element should contain an AM/PM time, not a "9:00" style
+    expect(screen.getByText(/peak hour/i)).toHaveTextContent('9am')
+  })
+})
+
 describe('App', () => {
   it('renders the landing page', () => {
     render(<App />)
