@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Coffee Wrapped — a client-side, single-page app that turns a Beanconqueror JSON export into a "Spotify Wrapped"-style year-in-review for coffee. React 19 + Vite 8 + TypeScript (~7.0), styled with plain CSS. No backend, no state library, no runtime deps beyond React.
+Coffee Wrapped — a client-side, single-page app that turns a Beanconqueror JSON export into a "Spotify Wrapped"-style year-in-review for coffee. React 19 + Vite 8 + TypeScript (~7.0), styled with plain CSS. No backend, no state library; runtime deps limited to React + jszip.
 
 ## Commands
 
@@ -14,6 +14,7 @@ Coffee Wrapped — a client-side, single-page app that turns a Beanconqueror JSO
 - `src/wrapped.ts` — pure logic, no React: export parsing (`extractBrews`) and stats (`computeStats`). Keep this file UI-free and testable.
 - `src/App.tsx` — all UI. Landing (file picker) → Wrapped page; year picker shown when the export spans multiple years.
 - `src/App.css` — all styles, plain CSS with variables in `:root`. No CSS framework.
+- `src/zipUtils.ts` — ZIP loading: extracts merged Beanconqueror JSON from `.zip` exports, supporting both old single-file (`BREWS`, `BEANS` keys) and newer multi-file numeric-key formats.
 
 ## Domain: Beanconqueror data
 
@@ -22,8 +23,8 @@ The source data is a JSON export from https://github.com/graphefruit/Beanconquer
 - Top-level export is an object keyed by storage name: `BEANS`, `BREWS`, `PREPARATION`, `MILL`, `WATER` (values are arrays).
 - Every entity has `config: { uuid, unix_timestamp }`. `unix_timestamp` is in **seconds**.
 - `Brew.bean` / `Brew.method_of_preparation` are UUIDs referencing `BEANS` / `PREPARATION`; the literal string `'standard'` means house/unknown.
-- Key brew fields: `bean_weight_in` (dose, grams), `brew_quantity` + `brew_quantity_type` (`'GR'`/`'ML'`), `rating` (0–5), `brew_time`, `brew_temperature`.
-- Real exports (verified 2025-12 against a v8.x export): `brew_weight_in` is **null on every brew** — the dose actually lives in `grind_weight`; `brew_quantity` is often 0 with the measured output in `brew_beverage_quantity`; `brew_quantity_type` may be uppercase (`'GR'`) or lowercase (`'gr'`/`'ml'` per the app enum). `rating` uses a **user-configurable scale** (5, 9 or 100 max) and one user may switch scales between years, so ratings are normalized per-brew (>10 → treated as 0–100).
+- Key brew fields: `bean_weight_in` (dose, grams), `brew_quantity`, `brew_beverage_quantity`, `rating` (0–5), `brew_time`, `brew_temperature`.
+- Real exports (verified 2025-12 against a v8.x export): `brew_weight_in` is **null on every brew** — the dose actually lives in `grind_weight`; `brew_quantity` is often 0 with the measured output in `brew_beverage_quantity`. `rating` uses a **user-configurable scale** (5, 9 or 100 max) and one user may switch scales between years, so ratings are normalized per-brew (>10 → treated as 0–100).
 - Beanconqueror versions drift, so `extractBrews` is intentionally lenient (multiple key spellings, fallback scan). Prefer fixing parsing in `wrapped.ts`, not in components.
 
 ## Conventions

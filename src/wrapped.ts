@@ -85,20 +85,46 @@ const EMPTY_BREW_STATS: BrewStats = {
   year: new Date().getFullYear(),
 }
 
-/** Extract the brew list from any plausible export shape, tolerating variants. */
+/**
+ * Extract the brew list from any plausible export shape, tolerating variants.
+ */
 export function extractBrews(data: unknown): BCBrew[] {
   if (Array.isArray(data)) return data as BCBrew[]
+  
   if (data && typeof data === 'object') {
     const obj = data as Record<string, unknown>
+
+    // Format A: BREWS array key (old format)
     for (const key of ['BREWS', 'brews', 'Brew']) {
       const v = obj[key]
       if (Array.isArray(v)) return v as BCBrew[]
     }
-    // Fall back: first array-valued key that looks like brews
+
+    // Format B: Numeric-key format where each value is a single brew object
+    // This happens when all top-level keys are numbers ("0", "1", etc.)
+    const numericKeys = Object.keys(obj).filter(k => /^\d+$/.test(k))
+    if (numericKeys.length > 0) {
+      // SAFETY: Numeric-key format guarantees each value is a brew object, not an array.
+      const result: BCBrew[] = []
+      for (const k of numericKeys) {
+        const v = obj[k]
+        if (v && typeof v === 'object') {
+          result.push(v as BCBrew) // SAFETY: each value in numeric-key export is a brew object
+        }
+      }
+      return result
+    }
+
+    // Format C: Flat object where each value is a brew (fall back to first array-valued key)
     for (const [key, v] of Object.entries(obj)) {
       if (/brew/i.test(key) && Array.isArray(v)) return v as BCBrew[]
     }
+
+    // Fall back: look for any BEANS key (old Beanconqueror.json shape)
+    // If present but no BREWS, return empty — beans-only won't be used by stats
+    if (!('BEANS' in obj)) return []
   }
+  
   return []
 }
 

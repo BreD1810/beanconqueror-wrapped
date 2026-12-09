@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { computeStats, extractBrews, type BrewStats } from './wrapped'
+import { loadZip } from './zipUtils'
 import './App.css'
 
 type Loaded = { fileName: string; stats: BrewStats }
@@ -172,26 +173,27 @@ function App() {
 
   async function handleFile(file: File) {
     try {
-      const text = await file.text()
-      const data: unknown = JSON.parse(text)
-      const brews = extractBrews(data)
-      if (brews.length === 0) {
-        setError('No brews found in this file — is it a Beanconqueror export?')
-        return
-      }
-      setError(null)
-      setRaw(data)
+      // Load and parse the ZIP file
+      const zipExport = await loadZip(file)
+      setRaw(zipExport)
+      setLoaded({ fileName: file.name, stats: computeStats(zipExport) })
       setYear(undefined)
-      setLoaded({ fileName: file.name, stats: computeStats(data) })
     } catch {
-      setError('Could not parse that file as JSON.')
+      setError('Could not parse that ZIP file. Is it a Beanconqueror export?')
     }
   }
 
   if (loaded && raw) {
+    // Collect years from brews AND beans (beans may have later timestamps
+    // when a user bought beans but hasn't brewed them yet).
     const years = new Set(
-      extractBrews(raw)
-        .map((b) => b.config?.unix_timestamp)
+      [
+        ...extractBrews(raw),
+        ...(raw && typeof raw === 'object'
+          ? (raw as { BEANS?: { config?: { unix_timestamp?: number } }[] }).BEANS ?? []
+          : []),
+      ]
+        .map((b: { config?: { unix_timestamp?: number } }) => b.config?.unix_timestamp)
         .filter((ts): ts is number => typeof ts === 'number' && ts > 0)
         .map((ts) => new Date(ts < 1e12 ? ts * 1000 : ts).getUTCFullYear()),
     )
@@ -239,19 +241,15 @@ function App() {
     <main className="landing">
       <h1>☕ Coffee Wrapped</h1>
       <p>
-        Spotify Wrapped for your coffee. Drop in the JSON export from{' '}
-        <a href="https://github.com/graphefruit/Beanconqueror" target="_blank" rel="noreferrer">
-          Beanconqueror
-        </a>{' '}
-        (Settings → Export) and get your year in review.
+        Spotify Wrapped for your coffee. Import the ZIP file from Beanconqueror and get your year in review.
       </p>
       <button type="button" className="counter" onClick={() => inputRef.current?.click()}>
-        Choose export JSON
+        Import Beanconquerer ZIP
       </button>
       <input
         ref={inputRef}
         type="file"
-        accept=".json,application/json"
+        accept=".zip,application/zip"
         hidden
         onChange={(e) => {
           const f = e.target.files?.[0]
