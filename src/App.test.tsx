@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import App from './App'
-import { makeBrew, makeExport, makeZip, utcSeconds } from './test/fixtures'
+import { localSeconds, makeBrew, makeExport, makeZip } from './test/fixtures'
 
 type User = ReturnType<typeof userEvent.setup>
 
@@ -13,7 +13,7 @@ async function importZip(user: User, file: File): Promise<void> {
   await user.upload(input, file)
 }
 
-/** Three 2025 brews at 09:30, 14:45 and 22:00 UTC, so the peak hour is 9am. */
+/** Three 2025 brews at 09:30, 14:45 and 22:00 local time, so the peak hour is 9am. */
 function makeSingleYearExport() {
   return makeExport({
     BREWS: [
@@ -22,21 +22,21 @@ function makeSingleYearExport() {
         grind_weight: 18,
         rating: undefined,
         method_of_preparation: undefined,
-        config: { uuid: 'w1', unix_timestamp: utcSeconds(2025, 7, 1, 9, 30) },
+        config: { uuid: 'w1', unix_timestamp: localSeconds(2025, 7, 1, 9, 30) },
       }),
       makeBrew({
         bean_weight_in: undefined,
         grind_weight: 16,
         rating: undefined,
         method_of_preparation: undefined,
-        config: { uuid: 'w2', unix_timestamp: utcSeconds(2025, 7, 2, 14, 45) },
+        config: { uuid: 'w2', unix_timestamp: localSeconds(2025, 7, 2, 14, 45) },
       }),
       makeBrew({
         bean_weight_in: undefined,
         grind_weight: 17,
         rating: undefined,
         method_of_preparation: undefined,
-        config: { uuid: 'w3', unix_timestamp: utcSeconds(2025, 7, 3, 22, 0) },
+        config: { uuid: 'w3', unix_timestamp: localSeconds(2025, 7, 3, 22, 0) },
       }),
     ],
   })

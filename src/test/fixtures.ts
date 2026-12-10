@@ -2,23 +2,24 @@
 //
 // These mirror the shape of a real export closely enough to exercise the
 // parser and stats code, and every factory accepts overrides so individual
-// tests can vary one field without restating the whole record.
+// tests can vary one field without restating the whole record. Timestamps use
+// local-time constructors so grouping tests are deterministic in any timezone.
 
-import type { BCBean, BCBrew, BCPreparation, BeanconquerorExport } from '../wrapped'
+import type { BCBean, BCBrew, BCPreparation, BeanconquerorExport } from '../domain/types'
 
-/** Arbitrary positive seconds timestamp used for records that need one. */
-const FIXED_TIMESTAMP = 1_704_067_200 // 2024-01-01T00:00:00Z
-
-/** Unix seconds for a UTC date, matching Beanconqueror's timestamp format. */
-export function utcSeconds(
+/** Unix seconds for a local date, matching how stats groups timestamps. */
+export function localSeconds(
   year: number,
   monthIndex: number,
   day: number,
   hour = 0,
   minute = 0,
 ): number {
-  return Date.UTC(year, monthIndex, day, hour, minute) / 1000
+  return Math.floor(new Date(year, monthIndex, day, hour, minute).getTime() / 1000)
 }
+
+/** Arbitrary positive seconds timestamp used for records that need one. */
+const FIXED_TIMESTAMP = localSeconds(2024, 0, 1)
 
 export function makeBean(overrides: Partial<BCBean> = {}): BCBean {
   return {
@@ -49,7 +50,7 @@ export function makeBrew(overrides: Partial<BCBrew> = {}): BCBrew {
     ...overrides,
     config: {
       uuid: 'brew-1',
-      unix_timestamp: utcSeconds(2025, 0, 15, 8, 30),
+      unix_timestamp: localSeconds(2025, 0, 15, 8, 30),
       ...overrides.config,
     },
   }
@@ -77,7 +78,7 @@ export function makeExport(overrides: Partial<BeanconquerorExport> = {}): Beanco
         brew_quantity_type: 'GR',
         brew_beverage_quantity: 0,
         rating: 5,
-        config: { uuid: 'brew-2', unix_timestamp: utcSeconds(2025, 5, 2, 15, 0) },
+        config: { uuid: 'brew-2', unix_timestamp: localSeconds(2025, 5, 2, 15, 0) },
       }),
       makeBrew({
         bean_weight_in: undefined,
@@ -85,7 +86,7 @@ export function makeExport(overrides: Partial<BeanconquerorExport> = {}): Beanco
         brew_beverage_quantity: 0,
         rating: undefined,
         method_of_preparation: undefined,
-        config: { uuid: 'brew-3', unix_timestamp: utcSeconds(2025, 5, 20, 9, 10) },
+        config: { uuid: 'brew-3', unix_timestamp: localSeconds(2025, 5, 20, 9, 10) },
       }),
       makeBrew({
         bean_weight_in: 16,
@@ -93,7 +94,7 @@ export function makeExport(overrides: Partial<BeanconquerorExport> = {}): Beanco
         brew_beverage_quantity: 0,
         rating: undefined,
         method_of_preparation: undefined,
-        config: { uuid: 'brew-4', unix_timestamp: utcSeconds(2024, 2, 10, 18, 0) },
+        config: { uuid: 'brew-4', unix_timestamp: localSeconds(2024, 2, 10, 18, 0) },
       }),
     ],
     ...overrides,

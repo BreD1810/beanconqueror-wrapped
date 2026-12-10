@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { MONTH_LABELS, WEEKDAYS } from './domain/constants'
 import {
   formatHour as fmtHour,
   formatInt as fmt,
@@ -6,13 +7,13 @@ import {
   formatRating,
   formatVolume,
 } from './domain/format'
-import { computeStats, extractBrews, type BrewStats } from './wrapped'
+import { parseExport } from './domain/parse'
+import { collectYears, computeStats, indexOfMax } from './domain/stats'
+import type { BrewStats, ParsedExport } from './domain/types'
 import { loadZip } from './zipUtils'
 import './App.css'
 
-type Loaded = { fileName: string; stats: BrewStats }
-
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+type Loaded = { fileName: string; data: ParsedExport }
 
 function BarChart({ data, labels }: { data: number[]; labels: string[] }) {
   const max = Math.max(1, ...data)
@@ -54,17 +55,18 @@ function StatCard({ value, label, sub }: { value: string; label: string; sub?: s
   )
 }
 
-function Wrapped({ fileName, stats, currentYear }: Loaded & { currentYear?: number }) {
-  const brewsPerMonth = stats.monthlyCounts.map((m) => m.brews)
-  const peakHourIdx = stats.hoursCounts.indexOf(Math.max(...stats.hoursCounts))
-  const peakDayIdx = stats.weekdayCounts.indexOf(Math.max(...stats.weekdayCounts))
+function Wrapped({ fileName, stats, currentYear }: { fileName: string; stats: BrewStats; currentYear?: number }) {
+  const peakMonthIdx = indexOfMax(stats.brewsByMonth)
+  const peakMonthBrews = stats.brewsByMonth[peakMonthIdx] ?? 0
+  const peakHourIdx = indexOfMax(stats.brewsByHour)
+  const peakDayIdx = indexOfMax(stats.brewsByWeekday)
 
   return (
     <main className="wrapped">
       <header className="hero-header">
         <p className="eyebrow">{fileName}</p>
         <h1>
-          Your Coffee Wrapped <span className={currentYear === stats.year ? 'year active' : 'year'}>{stats.year}</span>
+          Your Coffee Wrapped <span className={currentYear === undefined ? 'year' : 'year active'}>{currentYear ?? 'All time'}</span>
         </h1>
         <p className="tagline">
           ☕ {fmt(stats.totalBrews)} brews logged — {formatMass(stats.totalDoseGrams)} of coffee
@@ -76,11 +78,11 @@ function Wrapped({ fileName, stats, currentYear }: Loaded & { currentYear?: numb
         <StatCard value={formatMass(stats.totalDoseGrams)} label="coffee used" />
         <StatCard value={fmt(stats.distinctBeans)} label="distinct beans" />
         <StatCard value={fmt(stats.distinctMethods)} label="brew methods" />
-        {stats.avgRating !== null && (
+        {stats.averageRating !== null && (
           <StatCard
-            value={formatRating(stats.avgRating.value)}
+            value={formatRating(stats.averageRating)}
             label="avg rating"
-            sub={`out of ${stats.avgRating.scale}`}
+            sub="out of 10"
           />
         )}
         {stats.totalBeverageMl > 0 && (
@@ -88,13 +90,13 @@ function Wrapped({ fileName, stats, currentYear }: Loaded & { currentYear?: numb
         )}
       </section>
 
-      {stats.peakMonth && stats.peakMonth.brews > 0 && (
+      {peakMonthBrews > 0 && (
         <section className="panel">
           <h2>Monthly rhythm</h2>
           <p className="panel-note">
-            Peak month: <strong>{stats.peakMonth.label}</strong> with {stats.peakMonth.brews} brews
+            Peak month: <strong>{MONTH_LABELS[peakMonthIdx]}</strong> with {peakMonthBrews} brews
           </p>
-          <BarChart data={brewsPerMonth} labels={stats.monthlyCounts.map((m) => m.label)} />
+          <BarChart data={stats.brewsByMonth} labels={MONTH_LABELS} />
         </section>
       )}
 
@@ -132,14 +134,14 @@ function Wrapped({ fileName, stats, currentYear }: Loaded & { currentYear?: numb
         <div className="panel">
           <h2>Brews by weekday</h2>
           <p className="panel-note">Busiest: <strong>{WEEKDAYS[peakDayIdx]}</strong></p>
-          <BarChart data={stats.weekdayCounts} labels={WEEKDAYS} />
+          <BarChart data={stats.brewsByWeekday} labels={WEEKDAYS} />
         </div>
         <div className="panel">
           <h2>Brews by hour</h2>
           <p className="panel-note">
             Peak hour: <strong>{fmtHour(peakHourIdx)}</strong>
           </p>
-          <HoursChart data={stats.hoursCounts} />
+          <HoursChart data={stats.brewsByHour} />
         </div>
       </section>
       )}
@@ -153,46 +155,32 @@ function App() {
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [year, setYear] = useState<number | undefined>(undefined)
-  const [raw, setRaw] = useState<unknown>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
   async function handleFile(file: File) {
     try {
-      // Load and parse the ZIP file
-      const zipExport = await loadZip(file)
-      setRaw(zipExport)
-      setLoaded({ fileName: file.name, stats: computeStats(zipExport) })
+      const data = parseExport(await loadZip(file))
+      setLoaded({ fileName: file.name, data })
       setYear(undefined)
     } catch {
       setError('Could not parse that ZIP file. Is it a Beanconqueror export?')
     }
   }
 
-  if (loaded && raw) {
-    // Collect years from brews AND beans (beans may have later timestamps
-    // when a user bought beans but hasn't brewed them yet).
-    const years = new Set(
-      [
-        ...extractBrews(raw),
-        ...(raw && typeof raw === 'object'
-          ? (raw as { BEANS?: { config?: { unix_timestamp?: number } }[] }).BEANS ?? []
-          : []),
-      ]
-        .map((b: { config?: { unix_timestamp?: number } }) => b.config?.unix_timestamp)
-        .filter((ts): ts is number => typeof ts === 'number' && ts > 0)
-        .map((ts) => new Date(ts < 1e12 ? ts * 1000 : ts).getUTCFullYear()),
-    )
-    const sortedYears = [...years].sort((a, b) => b - a)
-    if (sortedYears.length > 1) {
-      return (
-        <div className="app-shell">
+  if (loaded) {
+    const years = collectYears(loaded.data)
+    const stats = computeStats(loaded.data, year)
+
+    return (
+      <div className="app-shell">
+        {years.length > 1 && (
           <div className="year-picker">
-            {sortedYears.map((y) => (
+            {years.map((y) => (
               <button
                 key={y}
                 type="button"
                 className={year === y ? 'year-btn active' : 'year-btn'}
-              onClick={() => { setYear(y); setLoaded({ fileName: loaded.fileName, stats: computeStats(raw, y) }) }}
+                onClick={() => setYear(y)}
               >
                 {y}
               </button>
@@ -200,22 +188,14 @@ function App() {
             <button
               type="button"
               className={year === undefined ? 'year-btn active' : 'year-btn'}
-              onClick={() => { setYear(undefined); setLoaded({ fileName: loaded.fileName, stats: computeStats(raw) }) }}
+              onClick={() => setYear(undefined)}
             >
               All
             </button>
           </div>
-          <Wrapped key={year} {...loaded} currentYear={year} />
-          <button type="button" className="reset" onClick={() => { setLoaded(null); setRaw(null) }}>
-            Load a different file
-          </button>
-        </div>
-      )
-    }
-    return (
-      <div className="app-shell">
-        <Wrapped {...loaded} />
-        <button type="button" className="reset" onClick={() => { setLoaded(null); setRaw(null) }}>
+        )}
+        <Wrapped fileName={loaded.fileName} stats={stats} currentYear={year} />
+        <button type="button" className="reset" onClick={() => setLoaded(null)}>
           Load a different file
         </button>
       </div>

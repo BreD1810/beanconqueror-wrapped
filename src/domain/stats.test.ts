@@ -1,72 +1,83 @@
 import { describe, expect, it } from 'vitest'
-import { makeBean, makeBrew, makeExport, utcSeconds } from '../test/fixtures'
-import { computeStats } from '../wrapped'
+import { localSeconds, makeBean, makeBrew, makeExport } from '../test/fixtures'
+import { parseExport } from './parse'
+import { collectYears, computeStats, indexOfMax } from './stats'
+import type { BeanconquerorExport, BrewStats } from './types'
+
+function statsOf(overrides: Partial<BeanconquerorExport> = {}, year?: number): BrewStats {
+  return computeStats(parseExport(makeExport(overrides)), year)
+}
 
 describe('computeStats', () => {
   it('filters brews by year', () => {
-    expect(computeStats(makeExport(), 2025).totalBrews).toBe(3)
-    expect(computeStats(makeExport(), 2024).totalBrews).toBe(1)
-    expect(computeStats(makeExport()).totalBrews).toBe(4)
+    expect(statsOf({}, 2025).totalBrews).toBe(3)
+    expect(statsOf({}, 2024).totalBrews).toBe(1)
+    expect(statsOf().totalBrews).toBe(4)
   })
 
-  it('uses bean_weight_in and falls back to grind_weight for dose', () => {
-    expect(computeStats(makeExport(), 2025).totalDoseGrams).toBe(56)
+  it('excludes dateless brews from a year view', () => {
+    const data = { BREWS: [makeBrew({ config: { uuid: 'w1', unix_timestamp: 0 } })] }
 
-    const data = makeExport({ BREWS: [makeBrew({ bean_weight_in: 18, grind_weight: 25 })] })
-    expect(computeStats(data).totalDoseGrams).toBe(18)
+    expect(statsOf(data, 2025).totalBrews).toBe(0)
+    expect(statsOf(data).totalBrews).toBe(1)
   })
 
-  it('uses brew_quantity and falls back to brew_beverage_quantity', () => {
-    expect(computeStats(makeExport(), 2025).totalBeverageMl).toBe(550)
+  it('sums doses using the parsed fallback', () => {
+    expect(statsOf({}, 2025).totalDoseGrams).toBe(56)
 
-    const data = makeExport({
-      BREWS: [makeBrew({ brew_quantity: 300, brew_beverage_quantity: 250 })],
-    })
-    expect(computeStats(data).totalBeverageMl).toBe(300)
+    const data = { BREWS: [makeBrew({ bean_weight_in: 18, grind_weight: 25 })] }
+    expect(statsOf(data).totalDoseGrams).toBe(18)
   })
 
-  it('averages rated brews on the current 5-point scale', () => {
-    expect(computeStats(makeExport(), 2025).avgRating).toEqual({ value: 4.5, scale: 5 })
+  it('sums beverage output using the parsed fallback', () => {
+    expect(statsOf({}, 2025).totalBeverageMl).toBe(550)
+
+    const data = { BREWS: [makeBrew({ brew_quantity: 300, brew_beverage_quantity: 250 })] }
+    expect(statsOf(data).totalBeverageMl).toBe(300)
   })
 
-  it('ignores -1 and 0 ratings', () => {
-    const data = makeExport({
+  it('averages rated brews on a 0-10 scale', () => {
+    expect(statsOf({}, 2025).averageRating).toBe(4.5)
+  })
+
+  it('ignores -1 but counts zero-rated brews', () => {
+    const data = {
       BREWS: [
         makeBrew({ rating: -1 }),
         makeBrew({ rating: 0, config: { uuid: 'w2' } }),
         makeBrew({ rating: 4, config: { uuid: 'w3' } }),
       ],
-    })
+    }
 
-    expect(computeStats(data).avgRating).toEqual({ value: 4, scale: 5 })
+    expect(statsOf(data).averageRating).toBe(2)
   })
 
-  it('normalizes legacy 0-100 ratings to the 5-point scale', () => {
-    // Phase 2 changes this to a 0-10 scale: 85 should become 8.5.
-    const data = makeExport({ BREWS: [makeBrew({ rating: 85 })] })
+  it('converts legacy 0-100 ratings by dividing by 10', () => {
+    const data = { BREWS: [makeBrew({ rating: 85 })] }
 
-    expect(computeStats(data).avgRating).toEqual({ value: 4.25, scale: 5 })
+    expect(statsOf(data).averageRating).toBe(8.5)
   })
 
   it('returns empty stats for an empty export', () => {
-    const stats = computeStats({})
+    const stats = computeStats(parseExport({}))
 
     expect(stats.totalBrews).toBe(0)
     expect(stats.totalDoseGrams).toBe(0)
     expect(stats.totalBeverageMl).toBe(0)
-    expect(stats.avgRating).toBeNull()
+    expect(stats.averageRating).toBeNull()
     expect(stats.distinctBeans).toBe(0)
     expect(stats.distinctRoasters).toBe(0)
     expect(stats.distinctMethods).toBe(0)
     expect(stats.topBeans).toEqual([])
+    expect(stats.topRoasters).toEqual([])
     expect(stats.topMethods).toEqual([])
-    expect(stats.monthlyCounts).toEqual([])
-    expect(stats.weekdayCounts).toEqual([0, 0, 0, 0, 0, 0, 0])
-    expect(stats.hoursCounts).toEqual(Array.from({ length: 24 }, () => 0))
+    expect(stats.brewsByMonth).toEqual(Array.from({ length: 12 }, () => 0))
+    expect(stats.brewsByWeekday).toEqual(Array.from({ length: 7 }, () => 0))
+    expect(stats.brewsByHour).toEqual(Array.from({ length: 24 }, () => 0))
   })
 
-  it('counts roasters only for beans that were brewed', () => {
-    const data = makeExport({
+  it('aggregates roasters only for beans that were brewed', () => {
+    const data = {
       BEANS: [
         makeBean(),
         makeBean({ name: 'Kenya AA', roaster: 'Other Roaster', config: { uuid: 'bean-2' } }),
@@ -74,36 +85,74 @@ describe('computeStats', () => {
       ],
       BREWS: [
         makeBrew({ bean: 'bean-1' }),
-        makeBrew({ bean: 'bean-2', config: { uuid: 'w2' } }),
+        makeBrew({ bean: 'bean-1', config: { uuid: 'w2' } }),
+        makeBrew({ bean: 'bean-2', config: { uuid: 'w3' } }),
       ],
-    })
+    }
 
-    expect(computeStats(data).distinctRoasters).toBe(2)
+    const stats = statsOf(data)
+
+    expect(stats.distinctRoasters).toBe(2)
+    expect(stats.topRoasters[0]).toEqual({ name: 'Roasty Co', brews: 2 })
   })
 
-  it('groups month, weekday and hour in UTC', () => {
-    const data = makeExport({
+  it('counts distinct beans by UUID, not display name', () => {
+    const data = {
+      BEANS: [
+        makeBean(),
+        makeBean({ config: { uuid: 'bean-dup' } }),
+      ],
+      BREWS: [
+        makeBrew(),
+        makeBrew({ bean: 'bean-dup', config: { uuid: 'w2' } }),
+      ],
+    }
+
+    expect(statsOf(data).distinctBeans).toBe(2)
+  })
+
+  it('ranks top beans without a grams field', () => {
+    expect(statsOf({}, 2025).topBeans[0]).toEqual({
+      name: 'Ethiopia Yirgacheffe',
+      brews: 2,
+    })
+  })
+
+  it('groups month, weekday and hour in the local timezone', () => {
+    const data = {
       BREWS: [
         makeBrew({
-          config: { uuid: 'w1', unix_timestamp: utcSeconds(2025, 0, 15, 8, 30) },
+          config: { uuid: 'w1', unix_timestamp: localSeconds(2025, 0, 15, 8, 30) },
         }),
       ],
-    })
+    }
 
-    const stats = computeStats(data)
+    const stats = statsOf(data)
 
-    expect(stats.monthlyCounts[0]?.brews).toBe(1) // January
-    expect(stats.weekdayCounts[3]).toBe(1) // Wednesday
-    expect(stats.hoursCounts[8]).toBe(1)
-    // Phase 2 switches these groupings to the local timezone.
+    expect(stats.brewsByMonth[0]).toBe(1) // January
+    expect(stats.brewsByWeekday[3]).toBe(1) // Wednesday
+    expect(stats.brewsByHour[8]).toBe(1)
+  })
+})
+
+describe('collectYears', () => {
+  it('returns years from brews and beans, newest first', () => {
+    expect(collectYears(parseExport(makeExport()))).toEqual([2025, 2024])
   })
 
-  it('counts dateless brews even when a year filter is active', () => {
-    // Phase 4 changes this: dateless brews are excluded from a year view.
-    const data = makeExport({
-      BREWS: [makeBrew({ config: { uuid: 'w1', unix_timestamp: 0 } })],
-    })
+  it('returns an empty list for an empty export', () => {
+    expect(collectYears(parseExport({}))).toEqual([])
+  })
+})
 
-    expect(computeStats(data, 2025).totalBrews).toBe(1)
+describe('indexOfMax', () => {
+  it('returns the index of the first maximum', () => {
+    expect(indexOfMax([0, 3, 1])).toBe(1)
+    expect(indexOfMax([2, 2, 1])).toBe(0)
+    expect(indexOfMax([0, 0])).toBe(0)
+  })
+
+  it('returns -1 for an empty array', () => {
+    expect(indexOfMax([])).toBe(-1)
   })
 })

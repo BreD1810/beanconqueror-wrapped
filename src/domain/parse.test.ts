@@ -1,103 +1,135 @@
 import { describe, expect, it } from 'vitest'
-import { makeBean, makeBrew, makeExport, makePreparation, makeZip, utcSeconds } from '../test/fixtures'
-import { computeStats, extractBrews } from '../wrapped'
-import { loadZip } from '../zipUtils'
+import { localSeconds, makeBean, makeBrew, makeExport } from '../test/fixtures'
+import { parseExport } from './parse'
 
-describe('extractBrews', () => {
-  it('reads a top-level BREWS array', () => {
-    expect(extractBrews({ BREWS: [makeBrew(), makeBrew()] })).toHaveLength(2)
+describe('parseExport export shapes', () => {
+  it('reads the old BREWS/BEANS/PREPARATION shape', () => {
+    const parsed = parseExport(makeExport())
+
+    expect(parsed.brews).toHaveLength(4)
+    expect(parsed.beans).toHaveLength(2)
   })
 
   it('reads lowercase and singular brew keys', () => {
-    expect(extractBrews({ brews: [makeBrew()] })).toHaveLength(1)
-    expect(extractBrews({ Brew: [makeBrew()] })).toHaveLength(1)
+    expect(parseExport({ brews: [makeBrew()] }).brews).toHaveLength(1)
+    expect(parseExport({ Brew: [makeBrew()] }).brews).toHaveLength(1)
   })
 
   it('reads a numeric-key brew map', () => {
     const data = {
-      '0': makeBrew({ config: { uuid: 'w1', unix_timestamp: utcSeconds(2025, 0, 15, 8, 30) } }),
-      '1': makeBrew({ config: { uuid: 'w2', unix_timestamp: utcSeconds(2025, 0, 16, 9, 0) } }),
+      '0': makeBrew({ config: { uuid: 'w1', unix_timestamp: localSeconds(2025, 0, 15, 8, 30) } }),
+      '1': makeBrew({ config: { uuid: 'w2', unix_timestamp: localSeconds(2025, 0, 16, 9, 0) } }),
     }
 
-    expect(extractBrews(data)).toHaveLength(2)
+    expect(parseExport(data).brews).toHaveLength(2)
   })
 
   it('reads a bare array of brews', () => {
-    expect(extractBrews([makeBrew(), makeBrew()])).toHaveLength(2)
+    expect(parseExport([makeBrew(), makeBrew()]).brews).toHaveLength(2)
   })
 
   it('returns no brews for a beans-only export', () => {
-    expect(extractBrews({ BEANS: [makeBean()] })).toEqual([])
+    expect(parseExport({ BEANS: [makeBean()] }).brews).toEqual([])
+  })
+
+  it('skips malformed entries', () => {
+    const parsed = parseExport({
+      BEANS: [null, 'nope', 42, makeBean()],
+      BREWS: [null, 'nope', 42, makeBrew()],
+    })
+
+    expect(parsed.beans).toHaveLength(1)
+    expect(parsed.brews).toHaveLength(1)
   })
 })
 
-describe('loadZip', () => {
-  it('loads the old single-file export shape', async () => {
-    const loaded = await loadZip(await makeZip())
+describe('parseExport normalization', () => {
+  it('converts seconds and milliseconds timestamps to local dates', () => {
+    const seconds = localSeconds(2025, 0, 15, 8, 30)
+    const [fromSeconds] = parseExport({
+      BREWS: [makeBrew({ config: { uuid: 'w1', unix_timestamp: seconds } })],
+    }).brews
+    const [fromMillis] = parseExport({
+      BREWS: [makeBrew({ config: { uuid: 'w2', unix_timestamp: seconds * 1000 } })],
+    }).brews
 
-    expect(loaded.BREWS).toHaveLength(4)
-    expect(loaded.BEANS).toHaveLength(2)
+    expect(fromSeconds.date?.getFullYear()).toBe(2025)
+    expect(fromSeconds.date?.getMonth()).toBe(0)
+    expect(fromSeconds.date?.getDate()).toBe(15)
+    expect(fromSeconds.date?.getHours()).toBe(8)
+    expect(fromSeconds.date?.getMinutes()).toBe(30)
+    expect(fromMillis.date?.getTime()).toBe(fromSeconds.date?.getTime())
   })
 
-  it('merges brews from numeric-key files with beans from another file', async () => {
-    const zip = await makeZip({
-      files: {
-        'Beanconqueror.json': {
-          BEANS: [makeBean()],
-          PREPARATION: [makePreparation()],
-        },
-        'brews.json': {
-          '0': makeBrew({ config: { uuid: 'w1', unix_timestamp: utcSeconds(2025, 0, 15, 8, 30) } }),
-          '1': makeBrew({ config: { uuid: 'w2', unix_timestamp: utcSeconds(2025, 0, 16, 9, 0) } }),
-        },
-      },
-    })
+  it('treats missing or non-positive timestamps as dateless', () => {
+    const [brew] = parseExport({
+      BREWS: [makeBrew({ config: { uuid: 'w1', unix_timestamp: 0 } })],
+    }).brews
 
-    const loaded = await loadZip(zip)
-
-    expect(loaded.BREWS).toHaveLength(2)
-    expect(loaded.BEANS).toHaveLength(1)
+    expect(brew.date).toBeNull()
   })
 
-  it('skips malformed JSON files', async () => {
-    const zip = await makeZip({
-      files: {
-        'broken.json': '{ this is not json',
-        'Beanconqueror.json': makeExport(),
-      },
-    })
+  it('prefers bean_weight_in and falls back to grind_weight for dose', () => {
+    const [tracked] = parseExport({
+      BREWS: [makeBrew({ bean_weight_in: 18, grind_weight: 25 })],
+    }).brews
+    const [fallback] = parseExport({
+      BREWS: [makeBrew({ bean_weight_in: undefined, grind_weight: 18 })],
+    }).brews
+    const [missing] = parseExport({
+      BREWS: [makeBrew({ bean_weight_in: undefined, grind_weight: undefined })],
+    }).brews
 
-    const loaded = await loadZip(zip)
-
-    expect(loaded.BREWS).toHaveLength(4)
-    expect(loaded.BEANS).toHaveLength(2)
+    expect(tracked.doseGrams).toBe(18)
+    expect(fallback.doseGrams).toBe(18)
+    expect(missing.doseGrams).toBe(0)
   })
-})
 
-describe('bean and preparation UUID resolution', () => {
-  it('resolves known bean and method UUIDs to display names', () => {
-    const stats = computeStats(makeExport())
+  it('prefers brew_quantity and falls back to brew_beverage_quantity', () => {
+    const [target] = parseExport({
+      BREWS: [makeBrew({ brew_quantity: 300, brew_beverage_quantity: 250 })],
+    }).brews
+    const [measured] = parseExport({
+      BREWS: [makeBrew({ brew_quantity: 0, brew_beverage_quantity: 250 })],
+    }).brews
 
-    expect(stats.topBeans[0]?.name).toBe('Ethiopia Yirgacheffe')
-    expect(stats.topMethods[0]?.name).toBe('V60')
+    expect(target.beverageMl).toBe(300)
+    expect(measured.beverageMl).toBe(250)
+  })
+
+  it('normalizes ratings to a 0-10 scale and ignores -1', () => {
+    const ratings = [-1, 0, 8.5, 85, 100].map(
+      (rating) => parseExport({ BREWS: [makeBrew({ rating })] }).brews[0].rating,
+    )
+
+    expect(ratings).toEqual([null, 0, 8.5, 8.5, 10])
+  })
+
+  it('resolves bean and preparation UUIDs to display names', () => {
+    const parsed = parseExport(makeExport())
+    const [first] = parsed.brews
+
+    expect(first.bean?.name).toBe('Ethiopia Yirgacheffe')
+    expect(first.bean?.roaster).toBe('Roasty Co')
+    expect(first.method).toBe('V60')
+  })
+
+  it('treats the standard sentinels as house blend and Standard method', () => {
+    const [brew] = parseExport({
+      BREWS: [makeBrew({ bean: 'standard', method_of_preparation: 'standard' })],
+    }).brews
+
+    expect(brew.bean).toBeNull()
+    expect(brew.method).toBe('Standard')
   })
 
   it('falls back to Unknown bean and Unknown method for missing UUIDs', () => {
-    const stats = computeStats(
-      makeExport({
-        BREWS: [makeBrew({ bean: 'missing-bean', method_of_preparation: 'missing-method' })],
-      }),
-    )
+    const [brew] = parseExport({
+      BREWS: [makeBrew({ bean: 'missing-bean', method_of_preparation: 'missing-method' })],
+    }).brews
 
-    expect(stats.topBeans[0]?.name).toBe('Unknown bean')
-    expect(stats.topMethods[0]?.name).toBe('Unknown method')
-  })
-
-  it('treats the standard method sentinel as Standard', () => {
-    const stats = computeStats(
-      makeExport({ BREWS: [makeBrew({ method_of_preparation: 'standard' })] }),
-    )
-
-    expect(stats.topMethods[0]?.name).toBe('Standard')
+    expect(brew.bean?.id).toBe('missing-bean')
+    expect(brew.bean?.name).toBe('Unknown bean')
+    expect(brew.method).toBe('Unknown method')
   })
 })

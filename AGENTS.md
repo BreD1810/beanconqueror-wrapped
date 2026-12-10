@@ -6,13 +6,17 @@ Coffee Wrapped — a client-side, single-page app that turns a Beanconqueror JSO
 
 - `npm run dev` — dev server
 - `npm run build` — `tsc -b && vite build` (type errors fail the build)
-- `npm run test:run` — vitest run; tests live next to sources (`*.test.tsx`) with jsdom
+- `npm run test:run` — vitest run; tests live next to sources (`*.test.ts`/`*.test.tsx`) with jsdom
 - `npm run lint` — oxlint
 
 ## Architecture
 
-- `src/wrapped.ts` — pure logic, no React: export parsing (`extractBrews`) and stats (`computeStats`). Keep this file UI-free and testable.
-- `src/domain/format.ts` — pure number and clock formatting helpers, unit-tested without rendering.
+- `src/domain/` — pure TypeScript, no React and no JSZip; safe to unit-test without rendering.
+  - `types.ts` — raw Beanconqueror shapes (`BCBrew`, `BCBean`, ...) and the normalized model (`Brew`, `Bean`, `BrewStats`).
+  - `parse.ts` — `parseExport(raw)`: the only place that reads raw shapes or applies leniency (key variants, seconds-vs-ms, dose/beverage fallbacks, ratings, UUID resolution).
+  - `stats.ts` — `collectYears`, `computeStats`, `indexOfMax` over normalized data; groups by local time.
+  - `format.ts` — pure number and clock formatting helpers.
+  - `constants.ts` — month and weekday labels.
 - `src/App.tsx` — all UI. Landing (file picker) → Wrapped page; year picker shown when the export spans multiple years.
 - `src/App.css` — all styles, plain CSS with variables in `:root`. No CSS framework.
 - `src/zipUtils.ts` — ZIP loading: extracts merged Beanconqueror JSON from `.zip` exports, supporting both old single-file (`BREWS`, `BEANS` keys) and newer multi-file numeric-key formats.
@@ -24,13 +28,13 @@ The source data is a JSON export from https://github.com/graphefruit/Beanconquer
 - Top-level export is an object keyed by storage name: `BEANS`, `BREWS`, `PREPARATION`, `MILL`, `WATER` (values are arrays).
 - Every entity has `config: { uuid, unix_timestamp }`. `unix_timestamp` is in **seconds**.
 - `Brew.bean` / `Brew.method_of_preparation` are UUIDs referencing `BEANS` / `PREPARATION`; the literal string `'standard'` means house/unknown.
-- Key brew fields: `bean_weight_in` (dose, grams), `brew_quantity`, `brew_beverage_quantity`, `rating` (0–5), `brew_time`, `brew_temperature`.
-- Real exports (verified 2025-12 against a v8.x export): `brew_weight_in` is **null on every brew** — the dose actually lives in `grind_weight`; `brew_quantity` is often 0 with the measured output in `brew_beverage_quantity`. `rating` uses a **user-configurable scale** (5, 9 or 100 max) and one user may switch scales between years, so ratings are normalized per-brew (>10 → treated as 0–100).
-- Beanconqueror versions drift, so `extractBrews` is intentionally lenient (multiple key spellings, fallback scan). Prefer fixing parsing in `wrapped.ts`, not in components.
+- Key brew fields: `bean_weight_in` (dose, grams), `brew_quantity`, `brew_beverage_quantity`, `rating` (user-configurable scale), `brew_time`, `brew_temperature`.
+- Real exports (verified 2025-12 against a v8.x export): `brew_weight_in` is **null on every brew** — the dose actually lives in `grind_weight`; `brew_quantity` is often 0 with the measured output in `brew_beverage_quantity`. `rating` uses a **user-configurable scale** (5, 9 or 100 max) and one user may switch scales between years, so ratings are normalized per-brew to 0–10 (`-1` means unrated; values above 10 are divided by 10).
+- Beanconqueror versions drift, so `parseExport` is intentionally lenient (multiple key spellings, fallback scan). Prefer fixing parsing in `src/domain/parse.ts`, not in components.
 
 ## Conventions
 
-- Pure computation in `wrapped.ts`, presentation in `App.tsx`; add new stats there and unit-test them.
+- Pure computation in `src/domain/`, presentation in `src/App.tsx`; add new stats there and unit-test them.
 - Keep the client-side-only invariant: never add network calls or persistence.
-- Update `App.test.tsx` when behavior changes; the canonical `makeExport()` fixture lives in `src/test/fixtures.ts`.
+- Update tests when behavior changes; the canonical fixtures (`makeBean`, `makeBrew`, `makeExport`, `makeZip`) live in `src/test/fixtures.ts`.
 - TypeScript is strict; don't add `any` without a comment.
