@@ -20,7 +20,14 @@ Coffee Wrapped — a client-side, single-page app that turns a Beanconqueror JSO
 - `src/lib/` — the I/O boundary; only these modules touch the browser or JSZip.
   - `readZip.ts` — `readZip(file)`: dynamically imports JSZip and parses each `.json` archive entry once into a path-keyed map.
   - `loadExport.ts` — `loadExport(file)`: reads, merges, and parses a ZIP into a normalized `ParsedExport`.
-- `src/App.tsx` — all UI. Landing (file picker) → Wrapped page; year picker shown when the export spans multiple years.
+- `src/hooks/` — React state that is not tied to markup.
+  - `useImportExport.ts` — `idle`/`loading`/`error`/`ready` import state machine.
+- `src/components/` — one component per file, named exports, no routing.
+  - `LandingPage.tsx` — hidden file input plus visible import control.
+  - `WrappedPage.tsx` — owns the selected year (defaults to the newest, `null` = all time) and derives years/stats with `useMemo`.
+  - `YearPicker.tsx`, `StatGrid.tsx`, `BarChart.tsx`, `HoursChart.tsx`, `RankedList.tsx` — focused presentational pieces; `RankedList` is reused for beans, roasters, and methods.
+- `src/App.tsx` — chooses `LandingPage` or `WrappedPage`. Keep it thin; page layout belongs in `components/`.
+- `src/main.tsx` — mounts React and imports the stylesheet.
 - `src/styles.css` — the single stylesheet, plain CSS with tokens in `:root`, organized by page/component. No CSS framework.
 
 ## Domain: Beanconqueror data
@@ -36,7 +43,9 @@ The source data is a JSON export from https://github.com/graphefruit/Beanconquer
 
 ## Conventions
 
-- Pure computation in `src/domain/`, presentation in `src/App.tsx`; add new stats there and unit-test them.
+- Pure computation in `src/domain/`, I/O in `src/lib/`, state in `src/hooks/`, and presentation in `src/components/`. Add new stats to `src/domain/stats.ts` and unit-test them.
+- One public function or component per file; named exports; no barrel files.
 - Keep the client-side-only invariant: never add network calls or persistence.
 - Update tests when behavior changes; the canonical fixtures (`makeBean`, `makeBrew`, `makeExport`, `makeZip`) live in `src/test/fixtures.ts`.
 - TypeScript is strict; don't add `any` without a comment.
+- Comments explain invariants and Beanconqueror quirks, not line-by-line mechanics.

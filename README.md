@@ -21,6 +21,9 @@ The app is client-side only. Your export is read locally with the File API and n
 
 Built with React 19, Vite, and TypeScript, styled with plain CSS. Runtime dependencies are limited to React and JSZip; there is no backend, router, or state library.
 
-The entry point is `src/App.tsx`. Export parsing, stats, and formatting live in `src/domain/`, and ZIP loading lives in `src/lib/` (`readZip.ts` and `loadExport.ts`).
+- `src/domain/` — pure parsing, stats, and formatting. No React or JSZip imports.
+- `src/lib/` — the I/O boundary: `readZip.ts` reads an archive and `loadExport.ts` merges and parses it.
+- `src/hooks/useImportExport.ts` — import lifecycle state.
+- `src/components/` — one component per file; `App.tsx` only chooses between the landing and wrapped pages.
 
 See [`AGENTS.md`](./AGENTS.md) for the Beanconqueror data model, conventions, and contributor guidance.
