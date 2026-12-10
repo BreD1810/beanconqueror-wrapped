@@ -80,6 +80,9 @@ describe('App loading behavior', () => {
     await importZip(user, await makeZip())
     await screen.findByRole('heading', { name: /your coffee wrapped/i })
 
+    const order = [...document.querySelectorAll('.year-picker .year-btn')].map((el) => el.textContent)
+    expect(order).toEqual(['2024', '2025', 'All'])
+
     const newest = screen.getByRole('button', { name: '2025' })
     expect(newest).toHaveAttribute('aria-pressed', 'true')
     expect(newest).toHaveClass('active')
