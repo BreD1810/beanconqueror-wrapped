@@ -1,24 +1,18 @@
 import { useRef, useState } from 'react'
+import {
+  formatHour as fmtHour,
+  formatInt as fmt,
+  formatMass,
+  formatRating,
+  formatVolume,
+} from './domain/format'
 import { computeStats, extractBrews, type BrewStats } from './wrapped'
 import { loadZip } from './zipUtils'
 import './App.css'
 
 type Loaded = { fileName: string; stats: BrewStats }
 
-function fmt(n: number): string {
-  return new Intl.NumberFormat().format(n)
-}
-
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-
-/** Format hour index (0-23) as a readable AM/PM time label. */
-function fmtHour(h: number): string {
-  // Convert to 12-hour clock, then capitalize appropriately
-  const ampm = h >= 12 ? 'pm' : 'am'
-  let hour = h % 12
-  if (hour === 0) hour = 12
-  return `${hour}${ampm}`
-}
 
 function BarChart({ data, labels }: { data: number[]; labels: string[] }) {
   const max = Math.max(1, ...data)
@@ -73,33 +67,24 @@ function Wrapped({ fileName, stats, currentYear }: Loaded & { currentYear?: numb
           Your Coffee Wrapped <span className={currentYear === stats.year ? 'year active' : 'year'}>{stats.year}</span>
         </h1>
         <p className="tagline">
-          ☕ {fmt(stats.totalBrews)} brews logged —{' '}
-          {stats.totalDoseGrams >= 1000
-            ? `${(stats.totalDoseGrams / 1000).toFixed(1)} kg of coffee`
-            : `${fmt(stats.totalDoseGrams)} g of coffee`}
+          ☕ {fmt(stats.totalBrews)} brews logged — {formatMass(stats.totalDoseGrams)} of coffee
         </p>
       </header>
 
       <section className="stat-grid">
         <StatCard value={fmt(stats.totalBrews)} label="cups of coffee" />
-        <StatCard
-          value={stats.totalDoseGrams >= 1000 ? `${(stats.totalDoseGrams / 1000).toFixed(1)} kg` : `${fmt(stats.totalDoseGrams)} g`}
-          label="coffee used"
-        />
+        <StatCard value={formatMass(stats.totalDoseGrams)} label="coffee used" />
         <StatCard value={fmt(stats.distinctBeans)} label="distinct beans" />
         <StatCard value={fmt(stats.distinctMethods)} label="brew methods" />
         {stats.avgRating !== null && (
           <StatCard
-            value={stats.avgRating.value.toFixed(1)}
+            value={formatRating(stats.avgRating.value)}
             label="avg rating"
             sub={`out of ${stats.avgRating.scale}`}
           />
         )}
         {stats.totalBeverageMl > 0 && (
-          <StatCard
-            value={stats.totalBeverageMl >= 1000 ? `${(stats.totalBeverageMl / 1000).toFixed(1)} L` : `${fmt(stats.totalBeverageMl)} ml`}
-            label="liquid logged"
-          />
+          <StatCard value={formatVolume(stats.totalBeverageMl)} label="liquid logged" />
         )}
       </section>
 

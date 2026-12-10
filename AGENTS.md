@@ -12,6 +12,7 @@ Coffee Wrapped — a client-side, single-page app that turns a Beanconqueror JSO
 ## Architecture
 
 - `src/wrapped.ts` — pure logic, no React: export parsing (`extractBrews`) and stats (`computeStats`). Keep this file UI-free and testable.
+- `src/domain/format.ts` — pure number and clock formatting helpers, unit-tested without rendering.
 - `src/App.tsx` — all UI. Landing (file picker) → Wrapped page; year picker shown when the export spans multiple years.
 - `src/App.css` — all styles, plain CSS with variables in `:root`. No CSS framework.
 - `src/zipUtils.ts` — ZIP loading: extracts merged Beanconqueror JSON from `.zip` exports, supporting both old single-file (`BREWS`, `BEANS` keys) and newer multi-file numeric-key formats.
@@ -31,5 +32,5 @@ The source data is a JSON export from https://github.com/graphefruit/Beanconquer
 
 - Pure computation in `wrapped.ts`, presentation in `App.tsx`; add new stats there and unit-test them.
 - Keep the client-side-only invariant: never add network calls or persistence.
-- Update `App.test.tsx` when behavior changes; its `makeExport()` fixture is the canonical minimal export shape.
+- Update `App.test.tsx` when behavior changes; the canonical `makeExport()` fixture lives in `src/test/fixtures.ts`.
 - TypeScript is strict; don't add `any` without a comment.
