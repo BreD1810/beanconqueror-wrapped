@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { localSeconds, makeBean, makeBrew, makeExport } from '../test/fixtures'
 import { parseExport } from './parse'
-import { collectYears, computeStats, indexOfMax } from './stats'
+import { collectYears, computeStats, computeYearCounts, indexOfMax } from './stats'
 import type { BeanconquerorExport, BrewStats } from './types'
 
 function statsOf(overrides: Partial<BeanconquerorExport> = {}, year?: number): BrewStats {
@@ -142,6 +142,34 @@ describe('collectYears', () => {
 
   it('returns an empty list for an empty export', () => {
     expect(collectYears(parseExport({}))).toEqual([])
+  })
+})
+
+describe('computeYearCounts', () => {
+  it('counts brews per year in ascending order', () => {
+    expect(computeYearCounts(parseExport(makeExport()))).toEqual([
+      { year: 2024, brews: 1 },
+      { year: 2025, brews: 3 },
+    ])
+  })
+
+  it('includes zero years between the first and last brew', () => {
+    const data = {
+      BREWS: [
+        makeBrew({ config: { uuid: 'w1', unix_timestamp: localSeconds(2023, 0, 1) } }),
+        makeBrew({ config: { uuid: 'w2', unix_timestamp: localSeconds(2025, 0, 1) } }),
+      ],
+    }
+
+    expect(computeYearCounts(parseExport(data))).toEqual([
+      { year: 2023, brews: 1 },
+      { year: 2024, brews: 0 },
+      { year: 2025, brews: 1 },
+    ])
+  })
+
+  it('returns an empty list for no dated brews', () => {
+    expect(computeYearCounts(parseExport({ BEANS: [makeBean()] }))).toEqual([])
   })
 })
 

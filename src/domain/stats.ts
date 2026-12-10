@@ -33,6 +33,34 @@ export function indexOfMax(values: number[]): number {
   return best
 }
 
+/**
+ * Brew counts for every year between the first and last brew, ascending.
+ * Zero years are included so a sparkline keeps its timeline context; bean
+ * purchase years are excluded because they have no brews.
+ */
+export function computeYearCounts(data: ParsedExport): { year: number; brews: number }[] {
+  const counts = new Map<number, number>()
+  for (const brew of data.brews) {
+    if (!brew.date) continue
+    const year = brew.date.getFullYear()
+    counts.set(year, (counts.get(year) ?? 0) + 1)
+  }
+  if (counts.size === 0) return []
+
+  let first = Number.POSITIVE_INFINITY
+  let last = Number.NEGATIVE_INFINITY
+  for (const year of counts.keys()) {
+    if (year < first) first = year
+    if (year > last) last = year
+  }
+
+  const result: { year: number; brews: number }[] = []
+  for (let year = first; year <= last; year++) {
+    result.push({ year, brews: counts.get(year) ?? 0 })
+  }
+  return result
+}
+
 /** Years present in the export, newest first. Includes bean purchase years. */
 export function collectYears(data: ParsedExport): number[] {
   const years = new Set<number>()
