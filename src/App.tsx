@@ -7,10 +7,9 @@ import {
   formatRating,
   formatVolume,
 } from './domain/format'
-import { parseExport } from './domain/parse'
 import { collectYears, computeStats, indexOfMax } from './domain/stats'
 import type { BrewStats, ParsedExport } from './domain/types'
-import { loadZip } from './zipUtils'
+import { loadExport } from './lib/loadExport'
 import './App.css'
 
 type Loaded = { fileName: string; data: ParsedExport }
@@ -159,7 +158,7 @@ function App() {
 
   async function handleFile(file: File) {
     try {
-      const data = parseExport(await loadZip(file))
+      const data = await loadExport(file)
       setLoaded({ fileName: file.name, data })
       setYear(undefined)
     } catch {

@@ -177,3 +177,90 @@ export function parseExport(raw: unknown): ParsedExport {
 
   return { brews, beans }
 }
+
+type RawRecord = Record<string, unknown>
+
+const COLLECTION_ALIASES: Record<string, string> = {
+  bean: 'BEANS',
+  beans: 'BEANS',
+  brew: 'BREWS',
+  brews: 'BREWS',
+  preparation: 'PREPARATION',
+  preparations: 'PREPARATION',
+  mill: 'MILL',
+  mills: 'MILL',
+  water: 'WATER',
+}
+
+function collectionName(key: string): string {
+  return COLLECTION_ALIASES[key.toLowerCase()] ?? key.toUpperCase()
+}
+
+function recordUuid(value: RawRecord): string | null {
+  const config = isRecord(value.config) ? value.config : {}
+  return asString(config.uuid) ?? null
+}
+
+/** Fill gaps in `base` from `incoming` without overwriting recorded values. */
+function mergeRecords(base: RawRecord, incoming: RawRecord): RawRecord {
+  const merged = { ...base }
+  for (const [key, value] of Object.entries(incoming)) {
+    const current = merged[key]
+    if (current === undefined || current === null || current === '') {
+      merged[key] = value
+    } else if (isRecord(current) && isRecord(value)) {
+      merged[key] = mergeRecords(current, value)
+    }
+  }
+  return merged
+}
+
+/**
+ * Merge a ZIP's JSON files into one synthetic export.
+ *
+ * Old exports keep `BEANS`/`BREWS`/`PREPARATION` arrays in a single file; newer
+ * exports spread collections across files and store brews under numeric keys.
+ * The same entity can appear in more than one file, so every collection is
+ * deduplicated by `config.uuid` while keeping the richest version of a record.
+ */
+export function mergeExportFiles(files: Record<string, unknown>): unknown {
+  const collections: Record<string, RawRecord[]> = {}
+  const seen = new Map<string, Map<string, number>>()
+
+  function add(name: string, item: unknown): void {
+    if (!isRecord(item)) return
+
+    const items = (collections[name] ??= [])
+    const byUuid = seen.get(name) ?? new Map<string, number>()
+    seen.set(name, byUuid)
+
+    const uuid = recordUuid(item)
+    const index = uuid ? byUuid.get(uuid) : undefined
+    if (uuid && index !== undefined) {
+      items[index] = mergeRecords(items[index], item)
+      return
+    }
+    if (uuid) byUuid.set(uuid, items.length)
+    items.push(item)
+  }
+
+  for (const file of Object.values(files)) {
+    if (Array.isArray(file)) {
+      // A bare array file is a brew list; collection files are keyed objects.
+      for (const item of file) add('BREWS', item)
+      continue
+    }
+    if (!isRecord(file)) continue
+
+    for (const [key, value] of Object.entries(file)) {
+      if (/^\d+$/.test(key)) {
+        // Newer multi-file exports put one brew under each numeric key.
+        add('BREWS', value)
+      } else if (Array.isArray(value)) {
+        for (const item of value) add(collectionName(key), item)
+      }
+    }
+  }
+
+  return collections
+}

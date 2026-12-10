@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { localSeconds, makeBean, makeBrew, makeExport } from '../test/fixtures'
-import { parseExport } from './parse'
+import {
+  localSeconds,
+  makeBean,
+  makeBrew,
+  makeExport,
+  makePreparation,
+} from '../test/fixtures'
+import { mergeExportFiles, parseExport } from './parse'
 
 describe('parseExport export shapes', () => {
   it('reads the old BREWS/BEANS/PREPARATION shape', () => {
@@ -131,5 +137,68 @@ describe('parseExport normalization', () => {
     expect(brew.bean?.id).toBe('missing-bean')
     expect(brew.bean?.name).toBe('Unknown bean')
     expect(brew.method).toBe('Unknown method')
+  })
+})
+
+describe('mergeExportFiles', () => {
+  it('merges collections from every file, including preparations', () => {
+    const parsed = parseExport(
+      mergeExportFiles({
+        'a.json': { BEANS: [makeBean()], PREPARATION: [makePreparation()] },
+        'b.json': { BREWS: [makeBrew()] },
+      }),
+    )
+
+    expect(parsed.beans).toHaveLength(1)
+    expect(parsed.brews).toHaveLength(1)
+    expect(parsed.brews[0].method).toBe('V60')
+  })
+
+  it('folds numeric-key brews into the brew collection', () => {
+    const parsed = parseExport(
+      mergeExportFiles({
+        'brews.json': {
+          '0': makeBrew(),
+          '1': makeBrew({ config: { uuid: 'brew-2' } }),
+        },
+      }),
+    )
+
+    expect(parsed.brews).toHaveLength(2)
+  })
+
+  it('deduplicates records by uuid and keeps the richer record', () => {
+    const parsed = parseExport(
+      mergeExportFiles({
+        'a.json': { BEANS: [makeBean({ name: undefined })] },
+        'b.json': {
+          BEANS: [makeBean({ roaster: undefined })],
+          BREWS: [makeBrew(), makeBrew()],
+        },
+      }),
+    )
+
+    expect(parsed.beans).toHaveLength(1)
+    expect(parsed.beans[0]).toMatchObject({
+      name: 'Ethiopia Yirgacheffe',
+      roaster: 'Roasty Co',
+    })
+    expect(parsed.brews).toHaveLength(1)
+  })
+
+  it('ignores malformed files and entries', () => {
+    const parsed = parseExport(
+      mergeExportFiles({
+        'broken.json': '{ this is not json',
+        'mixed.json': {
+          BEANS: [null, 42, makeBean()],
+          BREWS: [null, 'nope', makeBrew()],
+        },
+      }),
+    )
+
+    expect(parsed.beans).toHaveLength(1)
+    expect(parsed.brews).toHaveLength(1)
+    expect(parseExport(mergeExportFiles({ 'broken.json': 'not json' })).brews).toEqual([])
   })
 })

@@ -13,13 +13,15 @@ Coffee Wrapped — a client-side, single-page app that turns a Beanconqueror JSO
 
 - `src/domain/` — pure TypeScript, no React and no JSZip; safe to unit-test without rendering.
   - `types.ts` — raw Beanconqueror shapes (`BCBrew`, `BCBean`, ...) and the normalized model (`Brew`, `Bean`, `BrewStats`).
-  - `parse.ts` — `parseExport(raw)`: the only place that reads raw shapes or applies leniency (key variants, seconds-vs-ms, dose/beverage fallbacks, ratings, UUID resolution).
+  - `parse.ts` — `parseExport(raw)` plus `mergeExportFiles(files)`: the only place that reads raw shapes or applies leniency (key variants, seconds-vs-ms, dose/beverage fallbacks, ratings, UUID resolution).
   - `stats.ts` — `collectYears`, `computeStats`, `indexOfMax` over normalized data; groups by local time.
   - `format.ts` — pure number and clock formatting helpers.
   - `constants.ts` — month and weekday labels.
+- `src/lib/` — the I/O boundary; only these modules touch the browser or JSZip.
+  - `readZip.ts` — `readZip(file)`: dynamically imports JSZip and parses each `.json` archive entry once into a path-keyed map.
+  - `loadExport.ts` — `loadExport(file)`: reads, merges, and parses a ZIP into a normalized `ParsedExport`.
 - `src/App.tsx` — all UI. Landing (file picker) → Wrapped page; year picker shown when the export spans multiple years.
 - `src/App.css` — all styles, plain CSS with variables in `:root`. No CSS framework.
-- `src/zipUtils.ts` — ZIP loading: extracts merged Beanconqueror JSON from `.zip` exports, supporting both old single-file (`BREWS`, `BEANS` keys) and newer multi-file numeric-key formats.
 
 ## Domain: Beanconqueror data
 
