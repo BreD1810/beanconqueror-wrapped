@@ -76,6 +76,8 @@ p {
 .counter {
   font: inherit;
   font-weight: 600;
+  display: inline-block;
+  text-align: center;
   padding: 12px 28px;
   border-radius: 999px;
   color: var(--foam);
@@ -83,6 +85,10 @@ p {
   border: none;
   cursor: pointer;
   transition: background 0.15s, transform 0.1s;
+}
+.counter[aria-busy='true'] {
+  cursor: progress;
+  opacity: 0.7;
 }
 .counter:hover {
   background: var(--bean);
@@ -206,7 +212,7 @@ p {
 }
 .panel-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 12px;
 }
 @media (max-width: 640px) {

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import App from './App'
@@ -7,10 +7,7 @@ import { localSeconds, makeBrew, makeExport, makeZip } from './test/fixtures'
 type User = ReturnType<typeof userEvent.setup>
 
 async function importZip(user: User, file: File): Promise<void> {
-  await user.click(screen.getByRole('button', { name: /import/i }))
-  const input = document.querySelector<HTMLInputElement>('input[type="file"]')
-  if (!input) throw new Error('file input missing')
-  await user.upload(input, file)
+  await user.upload(screen.getByLabelText(/import/i), file)
 }
 
 /** Three 2025 brews at 09:30, 14:45 and 22:00 local time, so the peak hour is 9am. */
@@ -43,11 +40,11 @@ function makeSingleYearExport() {
 }
 
 describe('App landing page', () => {
-  it('renders the landing page', async () => {
+  it('renders the landing page', () => {
     render(<App />)
 
-    await screen.findByRole('heading', { name: /coffee wrapped/i })
-    expect(screen.getByRole('button', { name: /import/i })).toBeInTheDocument()
+    screen.getByRole('heading', { name: /coffee wrapped/i })
+    expect(screen.getByLabelText(/import/i)).toBeInTheDocument()
   })
 
   it('displays peak hour in AM/PM format', async () => {
@@ -65,36 +62,75 @@ describe('App landing page', () => {
 })
 
 describe('App loading behavior', () => {
-  it('shows wrapped stats after loading a ZIP export', async () => {
+  it('shows wrapped stats for the newest year by default', async () => {
     const user = userEvent.setup()
     render(<App />)
 
     await importZip(user, await makeZip())
 
-    expect(await screen.findByRole('heading', { name: /your coffee wrapped/i })).toBeInTheDocument()
-    expect(screen.getByText('4')).toBeInTheDocument() // total brews
+    await screen.findByRole('heading', { name: /your coffee wrapped/i })
+    expect(screen.getByText(/3 brews logged/)).toBeInTheDocument()
     expect(screen.getByText('Ethiopia Yirgacheffe')).toBeInTheDocument()
   })
 
-  it('highlights the selected year in the header and picker', async () => {
+  it('defaults to the newest year and lets the picker switch to All', async () => {
     const user = userEvent.setup()
     render(<App />)
 
     await importZip(user, await makeZip())
     await screen.findByRole('heading', { name: /your coffee wrapped/i })
 
-    // "All" mode: no year highlighted
-    expect(screen.getByRole('button', { name: 'All' })).toHaveClass('active')
+    const newest = screen.getByRole('button', { name: '2025' })
+    expect(newest).toHaveAttribute('aria-pressed', 'true')
+    expect(newest).toHaveClass('active')
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'false')
+    expect(document.querySelector('.hero-header .year.active')).toHaveTextContent('2025')
 
-    // Select 2025: picker button and header year highlight together
-    await user.click(screen.getByRole('button', { name: '2025' }))
-    expect(screen.getByRole('button', { name: '2025' })).toHaveClass('active')
-    expect(screen.getByRole('button', { name: 'All' })).not.toHaveClass('active')
-    expect(document.querySelector('.hero-header .year.active')).not.toBeNull()
-
-    // Back to All: header year un-highlights again
     await user.click(screen.getByRole('button', { name: 'All' }))
-    expect(screen.getByRole('button', { name: 'All' })).toHaveClass('active')
+
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: '2025' })).toHaveAttribute('aria-pressed', 'false')
     expect(document.querySelector('.hero-header .year.active')).toBeNull()
+    expect(document.querySelector('.hero-header .year')).toHaveTextContent('All time')
+    expect(screen.getByText(/4 brews logged/)).toBeInTheDocument()
+  })
+
+  it('renders the top roasters panel', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await importZip(user, await makeZip())
+
+    const heading = await screen.findByRole('heading', { name: /top roasters/i })
+    expect(within(heading.closest('.panel') as HTMLElement).getByText('Roasty Co')).toBeInTheDocument()
+  })
+
+  it('shows an error for an unusable file and clears it on the next import', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.upload(
+      screen.getByLabelText(/import/i),
+      new File(['not a zip'], 'broken.zip', { type: 'application/zip' }),
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/could not parse/i)
+
+    await importZip(user, await makeZip())
+
+    expect(await screen.findByRole('heading', { name: /your coffee wrapped/i })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('returns to the landing page when reset', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await importZip(user, await makeZip())
+    await screen.findByRole('heading', { name: /your coffee wrapped/i })
+
+    await user.click(screen.getByRole('button', { name: /load a different file/i }))
+
+    expect(screen.getByRole('heading', { name: /coffee wrapped/i })).toBeInTheDocument()
   })
 })
