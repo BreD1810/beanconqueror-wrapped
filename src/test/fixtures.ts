@@ -25,6 +25,9 @@ export function makeBean(overrides: Partial<BCBean> = {}): BCBean {
   return {
     name: 'Ethiopia Yirgacheffe',
     roaster: 'Roasty Co',
+    cost: 20,
+    weight: 250,
+    roastingDate: '2024-12-20',
     ...overrides,
     config: { uuid: 'bean-1', unix_timestamp: FIXED_TIMESTAMP, ...overrides.config },
   }

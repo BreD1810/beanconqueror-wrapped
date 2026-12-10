@@ -140,6 +140,65 @@ describe('parseExport normalization', () => {
   })
 })
 
+describe('parseExport bean metadata', () => {
+  function beanWithRoastingDate(roastingDate: unknown) {
+    return parseExport({ BEANS: [{ ...makeBean(), roastingDate }] }).beans[0]
+  }
+
+  it('stores positive cost and weight', () => {
+    const bean = parseExport({ BEANS: [makeBean({ cost: 18.5, weight: 340 })] }).beans[0]
+
+    expect(bean.cost).toBe(18.5)
+    expect(bean.weightGrams).toBe(340)
+  })
+
+  it('stores null for unusable cost and weight', () => {
+    const values = [undefined, 0, -5, Number.NaN, Number.POSITIVE_INFINITY]
+
+    for (const value of values) {
+      const bean = parseExport({ BEANS: [makeBean({ cost: value, weight: value })] }).beans[0]
+      expect(bean.cost).toBeNull()
+      expect(bean.weightGrams).toBeNull()
+    }
+  })
+
+  it('parses ISO datetimes, date-only strings and epoch numbers', () => {
+    const iso = beanWithRoastingDate('2025-01-15T08:30:00').roastedAt
+    expect(iso?.getFullYear()).toBe(2025)
+    expect(iso?.getMonth()).toBe(0)
+    expect(iso?.getDate()).toBe(15)
+    expect(iso?.getHours()).toBe(8)
+    expect(iso?.getMinutes()).toBe(30)
+
+    expect(beanWithRoastingDate('2025-01-15').roastedAt).toEqual(new Date(2025, 0, 15))
+
+    const seconds = localSeconds(2025, 0, 15, 8, 30)
+    const fromSeconds = beanWithRoastingDate(seconds).roastedAt
+    const fromMillis = beanWithRoastingDate(seconds * 1000).roastedAt
+
+    expect(fromSeconds?.getTime()).toBe(seconds * 1000)
+    expect(fromMillis?.getTime()).toBe(fromSeconds?.getTime())
+  })
+
+  it('treats missing, empty, zero and junk dates as unrecorded', () => {
+    const values = [
+      undefined,
+      '',
+      0,
+      '0',
+      'not a date',
+      '20250115',
+      '2025-02-31',
+      -1,
+      Number.NaN,
+    ]
+
+    for (const value of values) {
+      expect(beanWithRoastingDate(value).roastedAt).toBeNull()
+    }
+  })
+})
+
 describe('mergeExportFiles', () => {
   it('merges collections from every file, including preparations', () => {
     const parsed = parseExport(

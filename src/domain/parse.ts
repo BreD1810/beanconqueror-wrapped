@@ -20,10 +20,47 @@ function positiveNumber(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0
 }
 
+function positiveNumberOrNull(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null
+}
+
 /** Beanconqueror stores seconds; tolerate millisecond timestamps too. */
 function parseTimestamp(value: unknown): Date | null {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return null
   const date = new Date(value < 1e12 ? value * 1000 : value)
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
+const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/
+const ISO_DATETIME =
+  /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:?\d{2})?$/
+
+/**
+ * Beanconqueror stores roast and buy dates as strings rather than
+ * `config.unix_timestamp`. Accept ISO datetimes, date-only strings, and epoch
+ * numbers in either unit; reject everything else instead of guessing.
+ */
+function parseDateString(value: unknown): Date | null {
+  if (typeof value === 'number') return parseTimestamp(value)
+  if (typeof value !== 'string') return null
+
+  const trimmed = value.trim()
+  if (!trimmed) return null
+
+  const dateOnly = DATE_ONLY.exec(trimmed)
+  if (dateOnly) {
+    const year = Number(dateOnly[1])
+    const month = Number(dateOnly[2]) - 1
+    const day = Number(dateOnly[3])
+    const date = new Date(year, month, day)
+    // Date rolls invalid days over (2025-02-31 -> March); treat those as junk.
+    const valid =
+      date.getFullYear() === year && date.getMonth() === month && date.getDate() === day
+    return valid ? date : null
+  }
+
+  if (!ISO_DATETIME.test(trimmed)) return null
+  const date = new Date(trimmed.includes(' ') ? trimmed.replace(' ', 'T') : trimmed)
   return Number.isNaN(date.getTime()) ? null : date
 }
 
@@ -98,6 +135,9 @@ function parseBean(value: unknown): Bean | null {
     name: name ?? UNKNOWN_BEAN,
     roaster: roaster ? roaster : null,
     addedAt: parseTimestamp(config.unix_timestamp),
+    cost: positiveNumberOrNull(value.cost),
+    weightGrams: positiveNumberOrNull(value.weight),
+    roastedAt: parseDateString(value.roastingDate),
   }
 }
 
@@ -134,6 +174,9 @@ function resolveBean(uuid: string | undefined, beans: Map<string, Bean>): Bean |
       name: UNKNOWN_BEAN,
       roaster: null,
       addedAt: null,
+      cost: null,
+      weightGrams: null,
+      roastedAt: null,
     }
   )
 }

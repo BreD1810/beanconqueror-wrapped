@@ -68,6 +68,12 @@ export interface Bean {
   name: string
   roaster: string | null
   addedAt: Date | null
+  /** Bag cost in the user's own currency; null when unrecorded. */
+  cost: number | null
+  /** Bag weight in grams; null when unrecorded. */
+  weightGrams: number | null
+  /** Roast date, when present. */
+  roastedAt: Date | null
 }
 
 /** Normalized brew. Every fallback has already been applied. */
