@@ -77,12 +77,11 @@ export async function loadZip(file: File): Promise<MergedExport> {
             const existingIndex = beans.findIndex(
               (b) => b.config?.uuid === beanUuid
             )
-            if (existingIndex === -1 || !beans[existingIndex].name) {
+            if (existingIndex === -1) {
               beans.push({ config: (bean as any).config, name: beanName })
             } else if (beanName && !beans[existingIndex].name) {
-              // Only add name if missing
-              const existing = beans.find((b) => b.config?.uuid === beanUuid)!
-              existing.name = beanName
+              // Merge a missing name into an already-collected bean.
+              beans[existingIndex].name = beanName
             }
           }
         }
