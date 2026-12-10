@@ -15,7 +15,7 @@ export function LandingPage({ onImport, loading, error }: LandingPageProps) {
       <p>
         Spotify Wrapped for your coffee. Import the ZIP file from Beanconqueror and get your year in review.
       </p>
-      <label className="counter" aria-busy={loading}>
+      <label className="import-button" aria-busy={loading}>
         {loading ? 'Reading export…' : 'Import Beanconqueror ZIP'}
         <input
           ref={inputRef}

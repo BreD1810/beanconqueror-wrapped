@@ -21,7 +21,7 @@ Coffee Wrapped — a client-side, single-page app that turns a Beanconqueror JSO
   - `readZip.ts` — `readZip(file)`: dynamically imports JSZip and parses each `.json` archive entry once into a path-keyed map.
   - `loadExport.ts` — `loadExport(file)`: reads, merges, and parses a ZIP into a normalized `ParsedExport`.
 - `src/App.tsx` — all UI. Landing (file picker) → Wrapped page; year picker shown when the export spans multiple years.
-- `src/App.css` — all styles, plain CSS with variables in `:root`. No CSS framework.
+- `src/styles.css` — the single stylesheet, plain CSS with tokens in `:root`, organized by page/component. No CSS framework.
 
 ## Domain: Beanconqueror data
 

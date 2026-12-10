@@ -1,7 +1,6 @@
 import { LandingPage } from './components/LandingPage'
 import { WrappedPage } from './components/WrappedPage'
 import { useImportExport } from './hooks/useImportExport'
-import './App.css'
 
 export default function App() {
   const { state, importFile, reset } = useImportExport()
