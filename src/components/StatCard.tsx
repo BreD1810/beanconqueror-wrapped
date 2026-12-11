@@ -1,19 +1,20 @@
 // A single value/label card, shared by the stats grid and story slides.
 
+import type { ReactNode } from 'react'
+
 interface StatCardProps {
   value: string
   label: string
-  sub?: string
-  /** Optional class for the sub-line, used by delta badges. */
-  subClassName?: string
+  /** Secondary line, such as a date range or delta badge. */
+  sub?: ReactNode
 }
 
-export function StatCard({ value, label, sub, subClassName }: StatCardProps) {
+export function StatCard({ value, label, sub }: StatCardProps) {
   return (
     <div className="card">
       <div className="card-value">{value}</div>
       <div className="card-label">{label}</div>
-      {sub && <div className={subClassName ? `card-sub ${subClassName}` : 'card-sub'}>{sub}</div>}
+      {sub && <div className="card-sub">{sub}</div>}
     </div>
   )
 }

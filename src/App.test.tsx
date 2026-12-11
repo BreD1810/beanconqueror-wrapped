@@ -170,6 +170,58 @@ describe('App loading behavior', () => {
     expect(screen.queryByRole('button', { name: /skip to stats/i })).toBeNull()
   })
 
+  it('shows streak, lifecycle, and year-over-year panels with delta badges', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await importZip(user, await makeZip())
+    await skipStory(user)
+
+    expect(
+      await screen.findByRole('heading', { name: /streaks & consistency/i }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /bean lifecycle/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /year over year/i })).toBeInTheDocument()
+
+    // Cost coverage is stated explicitly, and the sparkline keeps every year.
+    expect(screen.getByText(/based on 3 of 3 brews/i)).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /brews per year/i })).toBeInTheDocument()
+
+    // The calendar has a previous year, so the stat cards carry deltas.
+    expect(screen.getAllByLabelText(/vs 2024/i).length).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: /replay story/i })).toBeInTheDocument()
+  })
+
+  it('hides year-over-year data when there is no previous period', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await importZip(user, await makeZip())
+    await skipStory(user)
+
+    await user.click(screen.getByRole('button', { name: 'All' }))
+
+    expect(screen.queryByRole('heading', { name: /year over year/i })).toBeNull()
+    expect(screen.queryByRole('img', { name: /brews per year/i })).toBeNull()
+  })
+
+  it('replays the story without resetting the selected year', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await importZip(user, await makeZip())
+    await skipStory(user)
+
+    await user.click(screen.getByRole('button', { name: 'All' }))
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(screen.getByRole('button', { name: /replay story/i }))
+    expect(await screen.findByRole('status')).toHaveTextContent(/slide 1 of/i)
+
+    await skipStory(user)
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('skips the story for a bean-only year', async () => {
     const user = userEvent.setup()
     render(<App />)

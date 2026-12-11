@@ -25,3 +25,23 @@ export function formatHour(hour: number): string {
 export function formatRating(rating: number): string {
   return rating.toFixed(1)
 }
+
+/** "1 day" / "4 days", for streaks, gaps, and bag life. */
+export function formatDays(days: number): string {
+  return `${formatInt(days)} ${days === 1 ? 'day' : 'days'}`
+}
+
+/**
+ * Bare two-decimal cost. Beanconqueror has no currency setting, so the UI
+ * never guesses a symbol; the label carries the meaning.
+ */
+export function formatCost(cost: number): string {
+  return cost.toFixed(2)
+}
+
+/** Signed percentage for a delta, e.g. 0.125 -> "+13%". */
+export function formatSignedPercent(relative: number): string {
+  const rounded = Math.round(relative * 100)
+  if (rounded === 0) return '0%'
+  return `${rounded > 0 ? '+' : ''}${rounded}%`
+}

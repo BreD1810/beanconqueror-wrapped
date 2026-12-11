@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { formatHour, formatInt, formatMass, formatRating, formatVolume } from './format'
+import {
+  formatCost,
+  formatDays,
+  formatHour,
+  formatInt,
+  formatMass,
+  formatRating,
+  formatSignedPercent,
+  formatVolume,
+} from './format'
 
 describe('formatInt', () => {
   it('adds thousands separators', () => {
@@ -51,5 +60,29 @@ describe('formatRating', () => {
   it('shows one decimal place', () => {
     expect(formatRating(4)).toBe('4.0')
     expect(formatRating(8.54)).toBe('8.5')
+  })
+})
+
+describe('formatDays', () => {
+  it('uses a singular unit for one day', () => {
+    expect(formatDays(0)).toBe('0 days')
+    expect(formatDays(1)).toBe('1 day')
+    expect(formatDays(12)).toBe('12 days')
+  })
+})
+
+describe('formatCost', () => {
+  it('shows bare two-decimal values with no currency guess', () => {
+    expect(formatCost(1.5)).toBe('1.50')
+    expect(formatCost(12.345)).toBe('12.35')
+  })
+})
+
+describe('formatSignedPercent', () => {
+  it('rounds and includes the sign', () => {
+    expect(formatSignedPercent(0.125)).toBe('+13%')
+    expect(formatSignedPercent(-0.08)).toBe('-8%')
+    expect(formatSignedPercent(0)).toBe('0%')
+    expect(formatSignedPercent(0.004)).toBe('0%')
   })
 })

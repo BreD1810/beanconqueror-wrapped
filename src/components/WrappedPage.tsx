@@ -9,10 +9,13 @@ import { computeComparison } from '../domain/compare'
 import { buildStory } from '../domain/story'
 import type { ParsedExport } from '../domain/types'
 import { BarChart } from './BarChart'
+import { BeanLifecyclePanel } from './BeanLifecyclePanel'
+import { ComparisonPanel } from './ComparisonPanel'
 import { HoursChart } from './HoursChart'
 import { RankedList } from './RankedList'
 import { StatGrid } from './StatGrid'
 import { StoryDeck } from './StoryDeck'
+import { StreakPanel } from './StreakPanel'
 import { YearPicker } from './YearPicker'
 
 interface WrappedPageProps {
@@ -41,6 +44,13 @@ export function WrappedPage({ fileName, data, onReset }: WrappedPageProps) {
     storySlides.length > 0 ? 'story' : 'stats',
   )
   const [slideIndex, setSlideIndex] = useState(0)
+
+  // Replaying keeps the selected year; only the stage and slide index reset.
+  const replayStory = () => {
+    if (storySlides.length === 0) return
+    setSlideIndex(0)
+    setStage('story')
+  }
 
   const peakMonthIdx = indexOfMax(stats.brewsByMonth)
   const peakMonthBrews = stats.brewsByMonth[peakMonthIdx] ?? 0
@@ -72,7 +82,9 @@ export function WrappedPage({ fileName, data, onReset }: WrappedPageProps) {
               </p>
             </header>
 
-            <StatGrid stats={stats} />
+            <StatGrid stats={stats} comparison={comparison} />
+
+            <StreakPanel streaks={streaks} />
 
             {peakMonthBrews > 0 && (
               <section className="panel">
@@ -127,7 +139,20 @@ export function WrappedPage({ fileName, data, onReset }: WrappedPageProps) {
               </section>
             )}
 
-            <footer className="footer">Made with coffee-wrapped · import a fresh JSON to compare years</footer>
+            <BeanLifecyclePanel lifecycle={lifecycle} totalBrews={stats.totalBrews} />
+
+            {comparison?.hasData && <ComparisonPanel comparison={comparison} />}
+
+            <footer className="footer">
+              <p>Made with coffee-wrapped · import a fresh JSON to compare years</p>
+              {storySlides.length > 0 && (
+                <div className="footer-actions">
+                  <button type="button" className="footer-btn" onClick={replayStory}>
+                    Replay story
+                  </button>
+                </div>
+              )}
+            </footer>
           </main>
 
           <button type="button" className="reset" onClick={onReset}>

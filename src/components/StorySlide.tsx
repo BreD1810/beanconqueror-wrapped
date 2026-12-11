@@ -2,7 +2,7 @@
 // presentational components; no layout or animation lives here.
 
 import { MONTH_LABELS } from '../domain/constants'
-import { formatInt } from '../domain/format'
+import { formatInt, formatMass, formatRating } from '../domain/format'
 import { indexOfMax } from '../domain/stats'
 import type { StorySlide as Slide } from '../domain/story'
 import type { BrewStats } from '../domain/types'
@@ -12,6 +12,7 @@ import type { BeanLifecycle } from '../domain/lifecycle'
 import type { YearComparison } from '../domain/compare'
 import type { ShareCardModel } from '../domain/shareCard'
 import { BarChart } from './BarChart'
+import { DeltaBadge } from './DeltaBadge'
 import { HoursChart } from './HoursChart'
 import { RankedList } from './RankedList'
 import { SlideProgress } from './SlideProgress'
@@ -151,31 +152,75 @@ function BeansSlide({ lifecycle }: { lifecycle: BeanLifecycle }) {
   )
 }
 
-function DeltaBadge({
-  value,
-  relative,
-  label,
-}: {
-  value: number
-  relative: number | null
-  label: string
-}) {
-  const tone = relative === null ? undefined : relative > 0 ? 'delta-up' : relative < 0 ? 'delta-down' : 'delta-same'
-  const sub = relative === null
-    ? undefined
-    : `${relative > 0 ? '+' : ''}${formatInt(Math.round(relative * 100))}% vs last year`
-  return <StatCard value={formatInt(value)} label={label} sub={sub} subClassName={tone} />
-}
-
 function CompareSlide({ comparison }: { comparison: YearComparison }) {
+  const caption = `vs ${comparison.previousYear}`
+
   return (
     <div className="slide-body slide-compare">
       <h2>vs {comparison.previousYear}</h2>
       <div className="stat-grid">
-        <DeltaBadge value={comparison.brews.value} relative={comparison.brews.relative} label="brews" />
-        <DeltaBadge value={comparison.doseGrams.value} relative={comparison.doseGrams.relative} label="dose" />
-        <DeltaBadge value={comparison.distinctBeans.value} relative={comparison.distinctBeans.relative} label="beans" />
-        <DeltaBadge value={comparison.distinctMethods.value} relative={comparison.distinctMethods.relative} label="methods" />
+        <StatCard
+          value={formatInt(comparison.brews.value)}
+          label="brews"
+          sub={
+            <DeltaBadge
+              change={comparison.brews.change}
+              relative={comparison.brews.relative}
+              caption={caption}
+            />
+          }
+        />
+        <StatCard
+          value={formatMass(comparison.doseGrams.value)}
+          label="dose"
+          sub={
+            <DeltaBadge
+              change={comparison.doseGrams.change}
+              relative={comparison.doseGrams.relative}
+              caption={caption}
+            />
+          }
+        />
+        <StatCard
+          value={formatInt(comparison.distinctBeans.value)}
+          label="beans"
+          sub={
+            <DeltaBadge
+              change={comparison.distinctBeans.change}
+              relative={comparison.distinctBeans.relative}
+              caption={caption}
+            />
+          }
+        />
+        <StatCard
+          value={formatInt(comparison.distinctMethods.value)}
+          label="methods"
+          sub={
+            <DeltaBadge
+              change={comparison.distinctMethods.change}
+              relative={comparison.distinctMethods.relative}
+              caption={caption}
+            />
+          }
+        />
+        {comparison.averageRating.value !== null && (
+          <StatCard
+            value={formatRating(comparison.averageRating.value)}
+            label="avg rating"
+            sub={
+              comparison.averageRating.change === null ? (
+                undefined
+              ) : (
+                <DeltaBadge
+                  change={comparison.averageRating.change}
+                  relative={null}
+                  mode="points"
+                  caption={caption}
+                />
+              )
+            }
+          />
+        )}
       </div>
       {comparison.newMethods.length > 0 && (
         <p className="panel-note">New this year: {comparison.newMethods.join(', ')}</p>
