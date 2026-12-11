@@ -1,21 +1,6 @@
 import { formatInt, formatMass, formatRating, formatVolume } from '../domain/format'
 import type { BrewStats } from '../domain/types'
-
-interface StatCardProps {
-  value: string
-  label: string
-  sub?: string
-}
-
-function StatCard({ value, label, sub }: StatCardProps) {
-  return (
-    <div className="card">
-      <div className="card-value">{value}</div>
-      <div className="card-label">{label}</div>
-      {sub && <div className="card-sub">{sub}</div>}
-    </div>
-  )
-}
+import { StatCard } from './StatCard'
 
 interface StatGridProps {
   stats: BrewStats

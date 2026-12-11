@@ -388,3 +388,210 @@ p {
   opacity: 0.7;
   padding-top: 8px;
 }
+
+/* ---- Story ---- */
+.story-shell {
+  min-height: 100svh;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 24px;
+  padding-bottom: 24px;
+}
+
+.story-container {
+  width: 100%;
+  max-width: 860px;
+  padding: 0 20px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.story-slide {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+@keyframes story-enter {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .story-slide {
+    animation: story-enter 0.35s ease-out;
+  }
+}
+
+/* Progress bar */
+.slide-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: center;
+}
+
+.progress-track {
+  display: flex;
+  gap: 4px;
+}
+
+.progress-segment {
+  width: 36px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--border);
+  transition: background 0.2s;
+}
+
+.progress-segment.active {
+  background: var(--accent-strong);
+}
+
+.progress-label {
+  font-size: 13px;
+  color: var(--roast);
+  opacity: 0.8;
+}
+
+/* Slide body */
+.slide-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 32px 0;
+}
+
+.slide-body h2 {
+  font-size: 28px;
+  text-align: center;
+}
+
+.slide-intro,
+.slide-outro {
+  text-align: center;
+}
+
+.intro-icon {
+  font-size: 64px;
+}
+
+.slide-intro p,
+.slide-outro p {
+  font-size: 18px;
+  color: var(--text);
+}
+
+/* Card slide */
+.card-persona {
+  font-size: 20px;
+  font-style: italic;
+  color: var(--roast);
+  text-align: center;
+}
+
+.card-headline {
+  display: flex;
+  gap: 24px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.card-headline-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.card-headline-value {
+  font-size: 36px;
+  font-weight: 700;
+  color: var(--accent-strong);
+}
+
+.card-headline-label {
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text);
+}
+
+/* Favourites slide layout */
+.favourite-section {
+  display: flex;
+  gap: 24px;
+  width: 100%;
+  flex-wrap: wrap;
+}
+
+.favourite-column {
+  flex: 1;
+  min-width: 200px;
+}
+
+.favourite-column h3 {
+  font-size: 18px;
+  margin-bottom: 8px;
+  color: var(--text-h);
+}
+
+/* Story chart height */
+.story-chart .bar-chart,
+.story-chart .hours-chart {
+  max-height: 200px;
+}
+
+/* Delta colours */
+.delta-up {
+  color: #1a8c3f;
+}
+
+.delta-down {
+  color: #b3261e;
+}
+
+.delta-same {
+  opacity: 0.5;
+}
+
+/* Navigation buttons */
+.nav-btn,
+.skip-btn {
+  font: inherit;
+  padding: 8px 20px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--foam);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.nav-btn:hover,
+.skip-btn:hover {
+  background: var(--border);
+}
+
+.nav-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.nav-btn:disabled:hover {
+  background: var(--foam);
+}
+
+.skip-btn {
+  font-size: 14px;
+  opacity: 0.7;
+}
+
+.skip-btn:hover {
+  opacity: 1;
+}

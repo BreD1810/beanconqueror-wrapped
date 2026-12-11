@@ -2,12 +2,19 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import App from './App'
-import { localSeconds, makeBrew, makeExport, makeZip } from './test/fixtures'
+import { localSeconds, makeBean, makeBrew, makeExport, makeZip } from './test/fixtures'
 
 type User = ReturnType<typeof userEvent.setup>
 
 async function importZip(user: User, file: File): Promise<void> {
   await user.upload(screen.getByLabelText(/import/i), file)
+}
+
+/** Leave the story via "Skip to stats" and wait for the stats page. */
+export async function skipStory(user: User): Promise<void> {
+  await screen.findByRole('button', { name: /skip to stats/i })
+  await user.click(screen.getByRole('button', { name: /skip to stats/i }))
+  await screen.findByRole('button', { name: /load a different file/i })
 }
 
 /** Three 2025 brews at 09:30, 14:45 and 22:00 local time, so the peak hour is 9am. */
@@ -56,6 +63,7 @@ describe('App landing page', () => {
 
     render(<App />)
     await importZip(user, zipFile)
+    await skipStory(user)
 
     expect(await screen.findByText(/peak hour/i)).toHaveTextContent('9am')
   })
@@ -67,6 +75,7 @@ describe('App loading behavior', () => {
     render(<App />)
 
     await importZip(user, await makeZip())
+    await skipStory(user)
 
     await screen.findByRole('heading', { name: /your coffee wrapped/i })
     expect(screen.getByText(/3 brews logged/)).toBeInTheDocument()
@@ -78,6 +87,7 @@ describe('App loading behavior', () => {
     render(<App />)
 
     await importZip(user, await makeZip())
+    await skipStory(user)
     await screen.findByRole('heading', { name: /your coffee wrapped/i })
 
     const order = [...document.querySelectorAll('.year-picker .year-btn')].map((el) => el.textContent)
@@ -103,6 +113,7 @@ describe('App loading behavior', () => {
     render(<App />)
 
     await importZip(user, await makeZip())
+    await skipStory(user)
 
     const heading = await screen.findByRole('heading', { name: /top roasters/i })
     expect(within(heading.closest('.panel') as HTMLElement).getByText('Roasty Co')).toBeInTheDocument()
@@ -120,6 +131,7 @@ describe('App loading behavior', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/could not parse/i)
 
     await importZip(user, await makeZip())
+    await skipStory(user)
 
     expect(await screen.findByRole('heading', { name: /your coffee wrapped/i })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).toBeNull()
@@ -130,10 +142,53 @@ describe('App loading behavior', () => {
     render(<App />)
 
     await importZip(user, await makeZip())
+    await skipStory(user)
     await screen.findByRole('heading', { name: /your coffee wrapped/i })
 
     await user.click(screen.getByRole('button', { name: /load a different file/i }))
 
     expect(screen.getByRole('heading', { name: /coffee wrapped/i })).toBeInTheDocument()
+  })
+
+  it('shows the story deck by default on import and the outro leads to stats', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await importZip(user, await makeZip())
+
+    // Story should be the first thing shown.
+    expect(screen.getByText(/brews logged/)).toHaveTextContent('3 brews logged')
+    expect(screen.getByRole('status')).toHaveTextContent(/slide 1 of \d+/i)
+    expect(screen.getByRole('button', { name: /skip to stats/i })).toBeInTheDocument()
+
+    // Jump to the outro and leave via its button.
+    await user.keyboard('{End}')
+    await user.click(screen.getByRole('button', { name: /see full stats/i }))
+
+    // The stats page (and its year picker) is now visible.
+    expect(await screen.findByRole('button', { name: '2025' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('button', { name: /skip to stats/i })).toBeNull()
+  })
+
+  it('skips the story for a bean-only year', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    const beanOnly = makeExport({
+      BREWS: [],
+      BEANS: [
+        makeBean({
+          config: { uuid: 'bean-1', unix_timestamp: localSeconds(2025, 0, 1) },
+        }),
+      ],
+    })
+
+    await importZip(user, await makeZip({ files: { 'Beanconqueror.json': beanOnly } }))
+
+    // No story controls or slides; the stats page is shown directly.
+    expect(screen.queryByRole('button', { name: /skip to stats/i })).toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(await screen.findByRole('heading', { name: /your coffee wrapped/i })).toBeInTheDocument()
+    expect(screen.getByText(/0 brews logged/)).toBeInTheDocument()
   })
 })
