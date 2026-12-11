@@ -73,7 +73,7 @@ export function StoryDeck({ slides, index, onIndexChange, onFinish }: StoryDeckP
 
   return (
     <div className="app-shell story-shell">
-      <div className="story-container">
+      <main className="story-container">
         <StorySlide
           key={safeIndex}
           slide={slides[safeIndex]}
@@ -81,15 +81,16 @@ export function StoryDeck({ slides, index, onIndexChange, onFinish }: StoryDeckP
           total={slides.length}
           onFinish={onFinish}
         />
-      </div>
+      </main>
 
       <button
         type="button"
         className="nav-btn nav-back"
         onClick={() => goTo(safeIndex - 1)}
         disabled={safeIndex === 0}
+        aria-label="Back"
       >
-        ← Back
+        <span aria-hidden="true">←</span> Back
       </button>
 
       <button
@@ -97,8 +98,9 @@ export function StoryDeck({ slides, index, onIndexChange, onFinish }: StoryDeckP
         className="nav-btn nav-next"
         onClick={() => goTo(safeIndex + 1)}
         disabled={safeIndex === lastIndex}
+        aria-label="Next"
       >
-        Next →
+        Next <span aria-hidden="true">→</span>
       </button>
 
       <button type="button" className="skip-btn" onClick={onFinish}>

@@ -84,7 +84,8 @@ export function WrappedPage({ fileName, data, onReset }: WrappedPageProps) {
                 <span className={year === null ? 'year' : 'year active'}>{year ?? 'All time'}</span>
               </h1>
               <p className="tagline">
-                ☕ {formatInt(stats.totalBrews)} brews logged — {formatMass(stats.totalDoseGrams)} of coffee
+                <span aria-hidden="true">☕</span> {formatInt(stats.totalBrews)} brews logged —{' '}
+                {formatMass(stats.totalDoseGrams)} of coffee
               </p>
             </header>
 

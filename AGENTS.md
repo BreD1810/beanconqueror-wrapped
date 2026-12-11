@@ -13,19 +13,29 @@ Coffee Wrapped — a client-side, single-page app that turns a Beanconqueror JSO
 
 - `src/domain/` — pure TypeScript, no React and no JSZip; safe to unit-test without rendering.
   - `types.ts` — raw Beanconqueror shapes (`BCBrew`, `BCBean`, ...) and the normalized model (`Brew`, `Bean`, `BrewStats`).
-  - `parse.ts` — `parseExport(raw)` plus `mergeExportFiles(files)`: the only place that reads raw shapes or applies leniency (key variants, seconds-vs-ms, dose/beverage fallbacks, ratings, UUID resolution).
-  - `stats.ts` — `collectYears`, `computeStats`, `indexOfMax` over normalized data; groups by local time.
-  - `format.ts` — pure number and clock formatting helpers.
+  - `parse.ts` — `parseExport(raw)` plus `mergeExportFiles(files)`: the only place that reads raw shapes or applies leniency (key variants, seconds-vs-ms, dose/beverage fallbacks, ratings, roast dates, UUID resolution).
+  - `stats.ts` — `collectYears`, `computeStats`, `computeYearCounts`, `indexOfMax` over normalized data; groups by local time.
+  - `period.ts` — one `Period` definition (`resolvePeriod`, `dayIndex`) shared by every deeper stat; all day arithmetic goes through `dayIndex`.
+  - `streaks.ts` — `computeStreaks`: brewed days, consistency, longest streak/gap, and biggest day.
+  - `lifecycle.ts` — `computeBeanLifecycle`: new/retired/one-and-done/unopened beans, bag life, freshness, and logged cost coverage.
+  - `compare.ts` — `computeComparison`: year-over-year deltas, method changes, shared beans, and the sparkline series.
+  - `persona.ts` — `personaFor`: deterministic fixed-rule persona for the story and card.
+  - `shareCard.ts` — `buildShareCard`: DOM-free share-card model.
+  - `story.ts` — `buildStory` and the `StorySlide` union; slide order and gating live here, components only render.
+  - `format.ts` — pure number, clock, days, cost, and signed-percent formatting helpers.
   - `constants.ts` — month and weekday labels.
 - `src/lib/` — the I/O boundary; only these modules touch the browser or JSZip.
   - `readZip.ts` — `readZip(file)`: dynamically imports JSZip and parses each `.json` archive entry once into a path-keyed map.
   - `loadExport.ts` — `loadExport(file)`: reads, merges, and parses a ZIP into a normalized `ParsedExport`.
+  - `renderCard.ts` — `cardToSvg` / `downloadCard`: the only SVG, canvas, and download code.
 - `src/hooks/` — React state that is not tied to markup.
   - `useImportExport.ts` — `idle`/`loading`/`error`/`ready` import state machine.
 - `src/components/` — one component per file, named exports, no routing.
-  - `LandingPage.tsx` — hidden file input plus visible import control.
-  - `WrappedPage.tsx` — owns the selected year (defaults to the newest, `null` = all time) and derives years/stats with `useMemo`.
-  - `YearPicker.tsx`, `StatGrid.tsx`, `BarChart.tsx`, `HoursChart.tsx`, `RankedList.tsx` — focused presentational pieces; `RankedList` is reused for beans, roasters, and methods.
+  - `LandingPage.tsx` — visually hidden file input (stays keyboard-reachable) plus visible import control.
+  - `WrappedPage.tsx` — owns the selected year (defaults to the newest, `null` = all time), the `story`/`stats` stage, and the slide index; derives years/stats with `useMemo`.
+  - `StoryDeck.tsx`, `StorySlide.tsx`, `SlideProgress.tsx` — story navigation (keys and buttons), slide rendering, and the live progress counter.
+  - `StatGrid.tsx`, `StatCard.tsx`, `DeltaBadge.tsx`, `Sparkline.tsx`, `StreakPanel.tsx`, `BeanLifecyclePanel.tsx`, `ComparisonPanel.tsx`, `ShareCardButton.tsx` — stats-page and story presentation.
+  - `YearPicker.tsx`, `BarChart.tsx`, `HoursChart.tsx`, `RankedList.tsx` — focused presentational pieces; `RankedList` is reused for beans, roasters, and methods, and the charts are reused by story slides.
 - `src/App.tsx` — chooses `LandingPage` or `WrappedPage`. Keep it thin; page layout belongs in `components/`.
 - `src/main.tsx` — mounts React and imports the stylesheet.
 - `src/styles.css` — the single stylesheet, plain CSS with tokens in `:root`, organized by page/component. No CSS framework.
@@ -49,3 +59,5 @@ The source data is a JSON export from https://github.com/graphefruit/Beanconquer
 - Update tests when behavior changes; the canonical fixtures (`makeBean`, `makeBrew`, `makeExport`, `makeZip`) live in `src/test/fixtures.ts`.
 - TypeScript is strict; don't add `any` without a comment.
 - Comments explain invariants and Beanconqueror quirks, not line-by-line mechanics.
+- Accessibility is part of every component: visible text or an `aria-label` on every control, `aria-hidden` on decorative emoji, focus handled with `:focus-visible`, and animations gated behind `prefers-reduced-motion`.
+- The story must never be the only path to stats: "Skip to stats" stays available from every slide.

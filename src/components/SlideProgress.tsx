@@ -12,7 +12,7 @@ export function SlideProgress({ index, total }: SlideProgressProps) {
 
   return (
     <div className="slide-progress" role="status" aria-live="polite">
-      <div className="progress-track">{segments}</div>
+      <div className="progress-track" aria-hidden="true">{segments}</div>
       <span className="progress-label">
         Slide {index + 1} of {total}
       </span>

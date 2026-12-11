@@ -47,11 +47,15 @@ function makeSingleYearExport() {
 }
 
 describe('App landing page', () => {
-  it('renders the landing page', () => {
+  it('renders the landing page with a focusable import control', () => {
     render(<App />)
 
     screen.getByRole('heading', { name: /coffee wrapped/i })
-    expect(screen.getByLabelText(/import/i)).toBeInTheDocument()
+    const input = screen.getByLabelText(/import/i)
+    expect(input).toBeInTheDocument()
+    // Visually hidden instead of `hidden`, so keyboard users can reach it.
+    expect(input).toHaveClass('visually-hidden')
+    expect(input).not.toHaveAttribute('hidden')
   })
 
   it('displays peak hour in AM/PM format', async () => {
@@ -168,6 +172,21 @@ describe('App loading behavior', () => {
     // The stats page (and its year picker) is now visible.
     expect(await screen.findByRole('button', { name: '2025' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByRole('button', { name: /skip to stats/i })).toBeNull()
+  })
+
+  it('labels story navigation and hides decorative icons from assistive tech', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await importZip(user, await makeZip())
+
+    // Explicit names survive the arrow glyphs being hidden from screen readers.
+    expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /skip to stats/i })).toBeInTheDocument()
+    expect(screen.getByRole('main')).toBeInTheDocument()
+    expect(document.querySelector('.intro-icon')).toHaveAttribute('aria-hidden', 'true')
+    expect(document.querySelector('.progress-track')).toHaveAttribute('aria-hidden', 'true')
   })
 
   it('offers the share card on the card slide and in the stats footer', async () => {

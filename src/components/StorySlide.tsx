@@ -31,7 +31,7 @@ interface IntroProps {
 function IntroSlide({ periodLabel, totalBrews }: IntroProps) {
   return (
     <div className="slide-body slide-intro">
-      <span className="intro-icon">☕</span>
+      <span className="intro-icon" aria-hidden="true">☕</span>
       <h2>Your Coffee Wrapped — {periodLabel}</h2>
       <p>{formatInt(totalBrews)} brews logged</p>
     </div>
@@ -254,7 +254,7 @@ function CardSlide({ model }: { model: ShareCardModel }) {
 function OutroSlide({ totalBrews, onFinish }: { totalBrews: number; onFinish?: () => void }) {
   return (
     <div className="slide-body slide-outro">
-      <span className="intro-icon">☕</span>
+      <span className="intro-icon" aria-hidden="true">☕</span>
       <h2>{formatInt(totalBrews)} brews.</h2>
       <p>That's a lot of coffee — and a lot of stories in every cup.</p>
       {onFinish && (

@@ -11,7 +11,9 @@ export function LandingPage({ onImport, loading, error }: LandingPageProps) {
 
   return (
     <main className="landing">
-      <h1>☕ Coffee Wrapped</h1>
+      <h1>
+        <span aria-hidden="true">☕</span> Coffee Wrapped
+      </h1>
       <p>
         Spotify Wrapped for your coffee. Import the ZIP file from Beanconqueror and get your year in review.
       </p>
@@ -21,7 +23,7 @@ export function LandingPage({ onImport, loading, error }: LandingPageProps) {
           ref={inputRef}
           type="file"
           accept=".zip,application/zip"
-          hidden
+          className="visually-hidden"
           disabled={loading}
           onChange={(event) => {
             const file = event.target.files?.[0]
