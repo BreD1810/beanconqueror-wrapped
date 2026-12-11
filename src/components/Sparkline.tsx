@@ -1,5 +1,6 @@
-// Compact brews-per-year bar strip. The selected year is emphasised without
-// changing bar heights, so the timeline stays comparable at a glance.
+// Compact brews-per-year bar strip. Bars share one scale and grow inside a
+// dedicated track, so labels never eat into the plotted heights. The selected
+// year is emphasised without changing bar heights.
 
 interface SparklinePoint {
   year: number
@@ -32,10 +33,12 @@ export function Sparkline({ data, selectedYear }: SparklineProps) {
           title={`${point.year}: ${point.brews} brews`}
         >
           <span className="sparkline-count">{point.brews}</span>
-          <div
-            className="sparkline-bar"
-            style={{ height: `${Math.max(2, (point.brews / max) * 100)}%` }}
-          />
+          <div className="sparkline-track">
+            <div
+              className="sparkline-bar"
+              style={{ height: `${Math.max(2, (point.brews / max) * 100)}%` }}
+            />
+          </div>
           <span className="sparkline-label">{point.year}</span>
         </div>
       ))}
