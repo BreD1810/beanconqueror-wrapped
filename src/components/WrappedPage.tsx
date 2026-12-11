@@ -151,7 +151,7 @@ export function WrappedPage({ fileName, data, onReset }: WrappedPageProps) {
             {comparison?.hasData && <ComparisonPanel comparison={comparison} />}
 
             <footer className="footer">
-              <p>Made with coffee-wrapped · import a fresh JSON to compare years</p>
+              <p>Made with coffee-wrapped · import a fresh ZIP to compare years</p>
               <div className="footer-actions">
                 <ShareCardButton model={shareCard} />
                 {storySlides.length > 0 && (
