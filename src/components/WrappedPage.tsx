@@ -6,6 +6,7 @@ import { resolvePeriod } from '../domain/period'
 import { computeStreaks } from '../domain/streaks'
 import { computeBeanLifecycle } from '../domain/lifecycle'
 import { computeComparison } from '../domain/compare'
+import { buildShareCard } from '../domain/shareCard'
 import { buildStory } from '../domain/story'
 import type { ParsedExport } from '../domain/types'
 import { BarChart } from './BarChart'
@@ -13,6 +14,7 @@ import { BeanLifecyclePanel } from './BeanLifecyclePanel'
 import { ComparisonPanel } from './ComparisonPanel'
 import { HoursChart } from './HoursChart'
 import { RankedList } from './RankedList'
+import { ShareCardButton } from './ShareCardButton'
 import { StatGrid } from './StatGrid'
 import { StoryDeck } from './StoryDeck'
 import { StreakPanel } from './StreakPanel'
@@ -33,6 +35,10 @@ export function WrappedPage({ fileName, data, onReset }: WrappedPageProps) {
   const streaks = useMemo(() => computeStreaks(data.brews, period), [data.brews, period])
   const lifecycle = useMemo(() => computeBeanLifecycle(data, period), [data, period])
   const comparison = useMemo(() => computeComparison(data, year), [data, year])
+  const shareCard = useMemo(
+    () => buildShareCard(stats, streaks, lifecycle, period),
+    [stats, streaks, lifecycle, period],
+  )
   const storySlides = useMemo(
     () => buildStory(stats, streaks, lifecycle, comparison, period),
     [stats, streaks, lifecycle, comparison, period],
@@ -145,13 +151,14 @@ export function WrappedPage({ fileName, data, onReset }: WrappedPageProps) {
 
             <footer className="footer">
               <p>Made with coffee-wrapped · import a fresh JSON to compare years</p>
-              {storySlides.length > 0 && (
-                <div className="footer-actions">
+              <div className="footer-actions">
+                <ShareCardButton model={shareCard} />
+                {storySlides.length > 0 && (
                   <button type="button" className="footer-btn" onClick={replayStory}>
                     Replay story
                   </button>
-                </div>
-              )}
+                )}
+              </div>
             </footer>
           </main>
 

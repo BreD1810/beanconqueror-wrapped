@@ -476,6 +476,58 @@ p {
   background: var(--border);
 }
 
+.footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+/* ---- Share card ---- */
+.share-card-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.share-btn {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 20px;
+  border-radius: 999px;
+  border: none;
+  background: var(--accent-strong);
+  color: var(--foam);
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+}
+
+.share-btn:hover {
+  background: var(--bean);
+}
+
+.share-btn:active {
+  transform: scale(0.97);
+}
+
+.share-btn:disabled {
+  opacity: 0.65;
+  cursor: progress;
+}
+
+.share-error {
+  font-size: 13px;
+  font-weight: 600;
+  color: #b3261e;
+}
+
+.slide-card .share-card-action {
+  margin-top: 8px;
+}
+
 /* ---- Story ---- */
 .story-shell {
   min-height: 100svh;

@@ -170,6 +170,21 @@ describe('App loading behavior', () => {
     expect(screen.queryByRole('button', { name: /skip to stats/i })).toBeNull()
   })
 
+  it('offers the share card on the card slide and in the stats footer', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await importZip(user, await makeZip())
+
+    // The card slide sits directly before the outro.
+    await user.keyboard('{End}')
+    await user.keyboard('{ArrowLeft}')
+    expect(await screen.findByRole('button', { name: /download card/i })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /skip to stats/i }))
+    expect(await screen.findByRole('button', { name: /download card/i })).toBeInTheDocument()
+  })
+
   it('shows streak, lifecycle, and year-over-year panels with delta badges', async () => {
     const user = userEvent.setup()
     render(<App />)

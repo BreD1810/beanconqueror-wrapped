@@ -15,6 +15,7 @@ import { BarChart } from './BarChart'
 import { DeltaBadge } from './DeltaBadge'
 import { HoursChart } from './HoursChart'
 import { RankedList } from './RankedList'
+import { ShareCardButton } from './ShareCardButton'
 import { SlideProgress } from './SlideProgress'
 import { StatCard } from './StatCard'
 import { StatGrid } from './StatGrid'
@@ -245,6 +246,7 @@ function CardSlide({ model }: { model: ShareCardModel }) {
           </li>
         ))}
       </ul>
+      <ShareCardButton model={model} />
     </div>
   )
 }
